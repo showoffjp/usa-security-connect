@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS posts (
   address               text,
   latitude              double precision,
   longitude             double precision,
-  geofence_radius_m     integer DEFAULT 150,
+  geofence_radius_m     integer DEFAULT 458,
   check_in_interval_min integer DEFAULT 60,
   requires_gps          boolean NOT NULL DEFAULT true,
   armed                 boolean NOT NULL DEFAULT false,
@@ -1631,4 +1631,7 @@ CREATE TABLE IF NOT EXISTS punch_location_fixes (
   fixed_at        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_location_fixes_entry ON punch_location_fixes(time_entry_id, kind);
+-- A new post's fence is 1,500 ft (458 m) unless set otherwise. Posts already
+-- saved keep the fence they have; it is changed on the Sites page.
+ALTER TABLE posts ALTER COLUMN geofence_radius_m SET DEFAULT 458;
 `;

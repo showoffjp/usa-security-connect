@@ -6,6 +6,7 @@ import { fmtDateTime, fmtRelative, fmtTime } from '../../lib/format.js';
 import {
   LoadingPage, Empty, Icon, Chip, StatusChip, Modal, Field, Segmented, useToast, Banner,
 } from '../../components/ui.jsx';
+import { formatDistance } from '@shared/domain.js';
 
 /** Build a tour: checkpoints in order, each with its own task list. */
 function TourBuilder({ sites, onClose, onSaved }) {
@@ -252,7 +253,7 @@ function WalkDetail({ runId, onClose }) {
                     {c.status === 'done' && (
                       <div className="tiny muted">
                         {METHOD[c.method] || METHOD.manual}
-                        {c.distance_m != null ? `, ${c.distance_m} m from the checkpoint` : ''}
+                        {c.distance_m != null ? `, ${formatDistance(c.distance_m)} from the checkpoint` : ''}
                       </div>
                     )}
                     {c.skip_reason && (

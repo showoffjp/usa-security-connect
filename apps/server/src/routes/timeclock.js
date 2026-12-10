@@ -10,6 +10,7 @@ import {
   locationOffset,
   minutesBetween,
   checkInLabel,
+  formatDistance,
 } from '../shared.js';
 import { recordPing } from '../services/tracking.js';
 import { checkInMinutesFor } from '../services/settings.js';
@@ -262,7 +263,7 @@ timeclockRouter.post(
     // A GPS-required post refuses a clock-in from outside the fence unless the
     // officer supplies a reason, which lands in front of a supervisor.
     if (post.requires_gps && fence.status === 'outside' && !body.overrideReason) {
-      throw new HttpError(409, `You are ${fence.distance}m from ${post.name} (limit ${fence.radius}m). Move closer, or add a reason to clock in anyway.`, {
+      throw new HttpError(409, `You are ${formatDistance(fence.distance)} from ${post.name} (limit ${formatDistance(fence.radius)}). Move closer, or add a reason to clock in anyway.`, {
         code: 'outside_geofence',
         distance: fence.distance,
         radius: fence.radius,

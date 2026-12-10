@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db, audit } from '../lib/db.js';
 import { HttpError, wrap, parse, idParam } from '../lib/http.js';
 import { requireAuth, requireRole } from '../lib/auth.js';
-import { ROLES, LOCATION_RULES, CHECK_IN_CHOICES, checkInLabel } from '../shared.js';
+import { ROLES, LOCATION_RULES, CHECK_IN_CHOICES, checkInLabel, formatDistance } from '../shared.js';
 import { locationCheck, checkSite, siteAddress, postAddress } from '../services/locations.js';
 import { geocodeAddress } from '../services/geocode.js';
 import { getSetting, setSetting } from '../services/settings.js';
@@ -86,7 +86,7 @@ locationsRouter.post(
     const { table, row } = await target(req.params.kind, req.params.id);
     if (body.accuracy == null) throw new HttpError(422, 'Your device did not say how accurate its position is. Try again with location set to precise.');
     if (body.accuracy > LOCATION_RULES.surveyAccuracyM) {
-      throw new HttpError(422, `Your position is only good to ${Math.round(body.accuracy)} m; it needs to be within ${LOCATION_RULES.surveyAccuracyM} m. Step outside or near a window, wait a moment and try again.`);
+      throw new HttpError(422, `Your position is only good to ${formatDistance(body.accuracy)}; it needs to be within ${formatDistance(LOCATION_RULES.surveyAccuracyM)}. Step outside or near a window, wait a moment and try again.`);
     }
     await db
       .prepare(

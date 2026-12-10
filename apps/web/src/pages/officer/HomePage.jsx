@@ -8,7 +8,7 @@ import {
   Icon, Banner, Chip, StatusChip, Modal, Field, SlideToAction,
   LoadingPage, useToast, Empty,
 } from '../../components/ui.jsx';
-import { formatDuration, toHours, expiryState, VISIT_CHECKS, CALL_DISPOSITIONS, CALL_DISPOSITION_LABEL } from '@shared/domain.js';
+import { formatDuration, formatDistance, toHours, expiryState, VISIT_CHECKS, CALL_DISPOSITIONS, CALL_DISPOSITION_LABEL } from '@shared/domain.js';
 import GpsPanel from '../../components/GpsPanel.jsx';
 import ConfirmShift from './ConfirmShift.jsx';
 import HeldEquipment from './HeldEquipment.jsx';
@@ -536,10 +536,9 @@ function SiteContactsCard({ onDuty }) {
 /** What a check-in's location said, for the officer. */
 function whereText(loc) {
   if (!loc) return '';
-  const ft = (m) => `${Math.round(m)} m (${Math.round(m * 3.281).toLocaleString()} ft)`;
   if (loc.geofence === 'inside') return 'at your post';
-  if (loc.geofence === 'outside') return `${ft(loc.distance_m)} from your post`;
-  if (loc.geofence === 'unverified') return `but your phone's position was too rough to confirm (±${Math.round(loc.accuracy)} m)`;
+  if (loc.geofence === 'outside') return `${formatDistance(loc.distance_m)} from your post`;
+  if (loc.geofence === 'unverified') return `but your phone's position was too rough to confirm (±${formatDistance(loc.accuracy)})`;
   if (loc.geofence === 'no_fix') return 'but your location could not be read';
   return '';
 }
@@ -672,7 +671,7 @@ function OverrideDialog({ detail, onCancel, onConfirm }) {
       <div className="stack">
         <Banner kind="warn" title="You are not at the post location">
           {detail?.distance != null
-            ? `Your phone reports you are about ${detail.distance}m away. The limit for this post is ${detail.radius}m.`
+            ? `Your phone reports you are about ${formatDistance(detail.distance)} away. The limit for this post is ${formatDistance(detail.radius)}.`
             : 'Your location could not be confirmed.'}
         </Banner>
         <Field
@@ -924,7 +923,7 @@ export default function HomePage() {
               {fix == null
                 ? 'Checking GPS...'
                 : fix.ok
-                  ? `GPS ready (accurate to about ${fix.accuracy}m)`
+                  ? `GPS ready (accurate to about ${formatDistance(fix.accuracy)})`
                   : fix.message}
             </div>
           )}

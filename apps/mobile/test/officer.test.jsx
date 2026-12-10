@@ -3,11 +3,12 @@
  * phone (see jest.config.js), against a real, freshly seeded API.
  *
  * The officer signs in through the keypad (a wrong PIN first), sees their
- * post, slides to clock in, and finds the check-in card saying when the next
- * one is due. The clock runs forward: five minutes before it is due the Check
- * in button appears by itself, and answering it at the post says so. At the
- * next one they answer from 450 m away, which the app tells them their
- * supervisor will see, and the server flags. They look through every tab,
+ * post, slides to clock in from 1,450 ft away (inside the 1,500 ft fence, so
+ * on post), and finds the check-in card saying when the next one is due. The
+ * clock runs forward: five minutes before it is due the Check in button
+ * appears by itself, and answering it at the post says so. At the next one
+ * they answer from 2,000 ft away, past the fence, which the app tells them
+ * their supervisor will see, and the server flags. They look through every tab,
  * then slide to clock out through the wrap-up. No screen logs an error on the
  * way.
  *
@@ -25,6 +26,7 @@ const IOS = Platform.OS === 'ios';
 const CANDIDATES = IOS ? ['1041', '1039', '1037', '1035'] : ['1042', '1040', '1038', '1036'];
 const POST_CODE = IOS ? 'CP-01' : 'PR-01';
 const north = (lat, lng, m) => ({ latitude: Number((lat + m / 111320).toFixed(6)), longitude: lng });
+const FT = 0.3048;
 
 const errors = collectErrors();
 
@@ -93,7 +95,8 @@ test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () =
   await seeText(/^GPS ready/);
   expectAccessible('Home, off duty');
 
-  // Slide to clock in: at the post, inside the geofence.
+  // Slide to clock in from 1,450 ft up the road: inside the 1,500 ft fence.
+  global.__setPosition({ ...north(post.latitude, post.longitude, 1450 * FT), accuracy: 8 });
   await slide('Slide to clock in');
   await seeText('Clocked in. Have a safe shift.');
   await seeText('Current post');
@@ -101,6 +104,8 @@ test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () =
   const onDuty = (await call('/timeclock/status', { token: officer.token })).data;
   expect(onDuty.onDuty).toBe(true);
   expect(onDuty.entry.clock_in_geofence).toBe('inside');
+  expect(onDuty.entry.clock_in_distance_m).toBeGreaterThan(1400 * FT);
+  global.__setPosition({ latitude: post.latitude, longitude: post.longitude, accuracy: 6 });
 
   // The check-in card says when; the button appears by itself five minutes before.
   await seeText(/^Next check-in at /);
@@ -112,14 +117,14 @@ test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () =
   await seeText('Checked in, at your post.');
   await seeText(/Last checked in .*, at your post\./);
 
-  // The next one, from 450 m up the road: it counts, says how far, and is flagged.
-  global.__setPosition({ ...north(post.latitude, post.longitude, 450), accuracy: 7 });
+  // The next one, from 2,000 ft up the road: it counts, says how far, and is flagged.
+  global.__setPosition({ ...north(post.latitude, post.longitude, 2000 * FT), accuracy: 7 });
   await liveUntilCheckInOpens();
   await press("Check in: I'm on post and OK");
-  await seeText(/^Checked in, 4[45]\d m \([\d,]+ ft\) from your post\. Your supervisor will see where you were\.$/);
+  await seeText(/^Checked in, (1,99|2,0[01])0 ft from your post\. Your supervisor will see where you were\.$/);
   const flags = (await call(`/admin/flags?type=check_in_away&userId=${officer.id}`, { token: admin })).data.flags;
   expect(flags.length).toBeGreaterThan(0);
-  expect(flags[0].detail.distance_m).toBeGreaterThan(400);
+  expect(flags[0].detail.distance_m).toBeGreaterThan(1500 * FT);
   global.__setPosition({ latitude: post.latitude, longitude: post.longitude, accuracy: 6 });
 
   // Every tab opens with its own content.

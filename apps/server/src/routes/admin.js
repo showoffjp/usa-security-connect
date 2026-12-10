@@ -29,6 +29,7 @@ import {
   COMMENDATION_LABEL,
   OFFER_ALERT_HOURS,
   LOCATION_RULES,
+  formatDistance,
 } from '../shared.js';
 import { toSql, sweep, withdrawCheckInsTurnedOff } from '../services/compliance.js';
 import { emailKind } from '../services/email.js';
@@ -1682,7 +1683,7 @@ function pinOrigin(b, before) {
   if (b.latitude == null || b.longitude == null) return { source: null, accuracy: null };
   if (b.locationSource === 'survey') {
     if (b.locationAccuracyM == null || b.locationAccuracyM > LOCATION_RULES.surveyAccuracyM) {
-      throw new HttpError(422, `A pin set from where you are standing needs a position good to ${LOCATION_RULES.surveyAccuracyM} m.`);
+      throw new HttpError(422, `A pin set from where you are standing needs a position good to ${formatDistance(LOCATION_RULES.surveyAccuracyM)}.`);
     }
     return { source: 'survey', accuracy: b.locationAccuracyM };
   }
@@ -1757,7 +1758,7 @@ const postSchema = z.object({
   address: z.string().trim().max(300).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
-  geofenceRadiusM: z.number().int().min(25).max(5000).default(150),
+  geofenceRadiusM: z.number().int().min(25).max(5000).default(RULES.defaultGeofenceRadiusM),
   /** Minutes between check-ins, 0 for none, or null to follow the company default. */
   checkInIntervalMin: z.number().int().min(0).max(480).nullable().default(null),
   requiresGps: z.boolean().default(true),

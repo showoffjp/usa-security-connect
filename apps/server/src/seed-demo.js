@@ -16,7 +16,7 @@ import { hashPin } from './lib/auth.js';
 import { hashPassword } from './lib/clientAuth.js';
 import { buildLines, nextNumber } from './routes/invoices.js';
 import { toDateString } from './lib/http.js';
-import { invoiceTotals } from './shared.js';
+import { invoiceTotals, distanceMeters, RULES } from './shared.js';
 import { TRAININGS, BROADCASTS, THREADS, CLIPS } from './seed-content.js';
 import { toSql, sweep, raiseFlag } from './services/compliance.js';
 import { seedExpansion } from './seed-expansion.js';
@@ -149,6 +149,8 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
 
   /* ------------------------------------------------------------------ posts -- */
 
+  // Every demo post takes in a phone up to 1,500 ft away (458 m).
+  const FENCE = RULES.defaultGeofenceRadiusM;
   const insertPost = db.prepare(
     `INSERT INTO posts (site_id, name, post_code, instructions, latitude, longitude,
                         geofence_radius_m, check_in_interval_min, requires_gps, armed)
@@ -162,13 +164,13 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
        'Monitor lobby cameras 1-8; report any camera offline more than 10 minutes.',
        'Lock the north doors at 19:00 and confirm the loading dock is secured.',
        'Escalate any alarm to dispatch at (904) 555-0100 before responding.'].join('\n'),
-      ...GEO.riverfront, 120, null, 1, 0
+      ...GEO.riverfront, FENCE, null, 1, 0
     )).lastInsertRowid),
 
     riverfrontPatrol: Number((await insertPost.run(
       siteIds.riverfront, 'Exterior Patrol', 'RF-02',
       'Walk the perimeter and both parking decks. Complete the exterior tour once per hour.',
-      ...RF_PATROL, 250, 45, 1, 0
+      ...RF_PATROL, FENCE, 45, 1, 0
     )).lastInsertRowid),
 
     palmettoGate: Number((await insertPost.run(
@@ -176,7 +178,7 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
       ['Residents enter by transponder; guests must be on the approved list.',
        'Log every contractor vehicle with plate and company name.',
        'Gate arm stays down between 22:00 and 06:00.'].join('\n'),
-      ...GEO.palmetto, 100, 90, 1, 0
+      ...GEO.palmetto, FENCE, 90, 1, 0
     )).lastInsertRowid),
 
     gulfportYard: Number((await insertPost.run(
@@ -184,13 +186,13 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
       ['Armed post. Weapon check at start and end of every shift.',
        'Inspect all trailer seals on arrival and departure.',
        'No driver enters the yard without a bill of lading.'].join('\n'),
-      ...GEO.gulfport, 300, 30, 1, 1
+      ...GEO.gulfport, FENCE, 30, 1, 1
     )).lastInsertRowid),
 
     coralRetail: Number((await insertPost.run(
       siteIds.coral, 'Retail Floor Patrol', 'CB-01',
       'High-visibility patrol during mall hours. Coordinate with store managers on shoplifting stops.',
-      ...GEO.coral, 180, null, 1, 0
+      ...GEO.coral, FENCE, null, 1, 0
     )).lastInsertRowid),
   };
 
@@ -410,14 +412,18 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
     const clockIn = new Date(shift.start.getTime() + (late ? (lateMinutes + 7) : -(2 + (entryCount % 4))) * 60000);
     const clockOut = new Date(shift.end.getTime() + ((entryCount % 6) - 2) * 60000);
     const [lat, lng] = postCoords[shift.post];
+    // An outside clock-in is from the far side of the street block, about
+    // 2,900 ft out: well past the 1,500 ft fence.
+    const [inLat, inLng] = outside ? [lat + 0.006, lng + 0.006] : [lat + 0.0002, lng - 0.0002];
+    const inDistance = distanceMeters(inLat, inLng, lat, lng);
 
     (await insertEntry.run(
       shift.user, shift.id, shift.post, toSql(clockIn),
-      outside ? lat + 0.004 : lat + 0.0002,
-      outside ? lng + 0.004 : lng - 0.0002,
+      inLat,
+      inLng,
       outside ? 18 : 9,
       outside ? 'outside' : 'inside',
-      outside ? 580 : 28,
+      inDistance,
       toSql(clockOut), lat, lng, 'inside',
       'gps', `demo-device-${shift.user}`,
       Math.round((clockOut - clockIn) / 60000),
@@ -444,7 +450,7 @@ export async function seedDemo({ reset = false, log = console.log } = {}) {
         occurredAt: clockIn,
         refType: 'time_entry',
         refId: entryId,
-        detail: { distance_m: 580, radius_m: 150, status: 'outside', reason: null },
+        detail: { distance_m: inDistance, radius_m: FENCE, status: 'outside', reason: null },
       });
     }
 

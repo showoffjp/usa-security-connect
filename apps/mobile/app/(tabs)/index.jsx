@@ -24,17 +24,16 @@ import { HandoverCard } from '../../src/Handover.jsx';
 import { HeadsUpCard } from '../../src/HeadsUp.jsx';
 import { ShiftOffersCard } from '../../src/ShiftOffers.jsx';
 import { C, S } from '../../src/theme.js';
-import { formatDuration, toHours } from '../../src/shared.js';
+import { formatDuration, formatDistance, toHours } from '../../src/shared.js';
 
 /* ----------------------------------------------------- check-in prompt -- */
 
 /** What a check-in's location said, for the officer. */
 function whereText(loc) {
   if (!loc) return '';
-  const ft = (m) => `${Math.round(m)} m (${Math.round(m * 3.281).toLocaleString()} ft)`;
   if (loc.geofence === 'inside') return 'at your post';
-  if (loc.geofence === 'outside') return `${ft(loc.distance_m)} from your post`;
-  if (loc.geofence === 'unverified') return `but your phone's position was too rough to confirm (±${Math.round(loc.accuracy)} m)`;
+  if (loc.geofence === 'outside') return `${formatDistance(loc.distance_m)} from your post`;
+  if (loc.geofence === 'unverified') return `but your phone's position was too rough to confirm (±${formatDistance(loc.accuracy)})`;
   if (loc.geofence === 'no_fix') return 'but your location could not be read';
   return '';
 }
@@ -320,7 +319,7 @@ export default function HomeScreen() {
                 {fix == null
                   ? 'Checking GPS...'
                   : fix.ok
-                    ? `GPS ready (accurate to about ${fix.accuracy}m)`
+                    ? `GPS ready (accurate to about ${formatDistance(fix.accuracy)})`
                     : fix.message}
               </Text>
             )}
@@ -433,7 +432,7 @@ export default function HomeScreen() {
       >
         <Banner tone="warn" title="You are not at the post location">
           {override?.distance != null
-            ? `Your phone reports you are about ${override.distance}m away. The limit for this post is ${override.radius}m.`
+            ? `Your phone reports you are about ${formatDistance(override.distance)} away. The limit for this post is ${formatDistance(override.radius)}.`
             : 'Your location could not be confirmed.'}
         </Banner>
         <Field

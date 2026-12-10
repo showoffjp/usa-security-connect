@@ -59,7 +59,7 @@ const SITES = [
     posts: [
       {
         key: 'hvEd', name: 'Emergency Department Entrance', code: 'HV-01', dx: 40, dy: -30,
-        radius: 120, interval: 60, bill: 3150, armed: false,
+        roam: 120, interval: 60, bill: 3150, armed: false,
         instructions: [
           'Staff the ED ambulance bay and walk-in doors at all times.',
           'Every visitor past triage signs in and wears a visitor band.',
@@ -69,7 +69,7 @@ const SITES = [
       },
       {
         key: 'hvGarage', name: 'Parking Garage Patrol', code: 'HV-02', dx: -160, dy: 90,
-        radius: 250, interval: 45, bill: 2900, armed: false,
+        roam: 250, interval: 45, bill: 2900, armed: false,
         instructions: [
           'Drive levels 1-6 every hour; walk the stairwells on the half hour.',
           'Escort staff to their vehicles on request after 19:00.',
@@ -78,7 +78,7 @@ const SITES = [
       },
       {
         key: 'hvLobby', name: 'Main Lobby Visitor Desk', code: 'HV-03', dx: -20, dy: 25,
-        radius: 100, interval: 90, bill: 2800, armed: false,
+        roam: 100, interval: 90, bill: 2800, armed: false,
         instructions: [
           'Issue visitor badges against photo ID. Maternity ward visitors need a band from L&D.',
           'Deliveries go to the loading dock, never through the lobby.',
@@ -100,7 +100,7 @@ const SITES = [
     posts: [
       {
         key: 'bmDock', name: 'Dock & Gate Patrol', code: 'BM-01', dx: 60, dy: 20,
-        radius: 220, interval: 60, bill: 2700, armed: false,
+        roam: 220, interval: 60, bill: 2700, armed: false,
         instructions: [
           'Dock gates A-D are keycard only after 20:00. Check each gate latches behind members.',
           'Walk every finger pier twice per shift; report any vessel riding low or with a bilge alarm.',
@@ -123,7 +123,7 @@ const SITES = [
     posts: [
       {
         key: 'cpLobby', name: 'Lobby Security Desk', code: 'CP-01', dx: 10, dy: 10,
-        radius: 100, interval: 60, bill: 2750, armed: false,
+        roam: 100, interval: 60, bill: 2750, armed: false,
         instructions: [
           'Tenants badge through the turnstiles; visitors are pre-registered by the tenant or turned away.',
           'Floors 14-16 (state agency tenant) require an escort for every visitor.',
@@ -132,7 +132,7 @@ const SITES = [
       },
       {
         key: 'cpGarage', name: 'Garage & Loading Dock - Armed', code: 'CP-02', dx: -70, dy: -60,
-        radius: 180, interval: 30, bill: 3900, armed: true,
+        roam: 180, interval: 30, bill: 3900, armed: true,
         instructions: [
           'Armed post. Weapon inspection logged at the start and end of every shift.',
           'Loading dock opens 05:30 for scheduled deliveries only - check the manifest.',
@@ -155,7 +155,7 @@ const SITES = [
     posts: [
       {
         key: 'rpLab', name: 'Lab Building Access Control', code: 'RP-01', dx: 30, dy: 50,
-        radius: 120, interval: 60, bill: 2850, armed: false,
+        roam: 120, interval: 60, bill: 2850, armed: false,
         instructions: [
           'Badge access only. Tailgating into the BSL-2 wing is reported every time, whoever it is.',
           'Hazmat deliveries are signed for by EHS, never by security.',
@@ -164,7 +164,7 @@ const SITES = [
       },
       {
         key: 'rpPatrol', name: 'Campus Mobile Patrol', code: 'RP-02', dx: -200, dy: -150,
-        radius: 450, interval: 60, bill: 3000, armed: false,
+        roam: 450, interval: 60, bill: 3000, armed: false,
         instructions: [
           'Vehicle patrol of all five buildings and the two surface lots.',
           'Check every exterior door on the loading side of buildings B and D.',
@@ -187,7 +187,7 @@ const SITES = [
     posts: [
       {
         key: 'soFloor', name: 'Mall Floor Patrol', code: 'SO-01', dx: 0, dy: 0,
-        radius: 260, interval: 60, bill: 2700, armed: false,
+        roam: 260, interval: 60, bill: 2700, armed: false,
         instructions: [
           'High-visibility patrol of both wings and the food court.',
           'Store managers call for assistance on channel 3. Do not detain - observe and report.',
@@ -210,7 +210,7 @@ const SITES = [
     posts: [
       {
         key: 'pdGate', name: 'Gatehouse & Truck Inspection', code: 'PD-01', dx: 80, dy: -40,
-        radius: 150, interval: 60, bill: 3100, armed: false,
+        roam: 150, interval: 60, bill: 3100, armed: false,
         instructions: [
           'Every inbound truck: driver ID, bill of lading, seal number checked against the manifest.',
           'Outbound trailers are sealed in front of you. Record the seal number before the gate opens.',
@@ -219,7 +219,7 @@ const SITES = [
       },
       {
         key: 'pdWarehouse', name: 'Warehouse Interior - Armed', code: 'PD-02', dx: -60, dy: 70,
-        radius: 200, interval: 30, bill: 3850, armed: true,
+        roam: 200, interval: 30, bill: 3850, armed: true,
         instructions: [
           'Armed post covering the high-value cage (electronics and pharma).',
           'Cage opens only for two named staff together. Log both names and the time.',
@@ -447,9 +447,9 @@ export async function seedExpansion(ctx) {
                             geofence_radius_m, check_in_interval_min, requires_gps, armed, bill_rate_cents)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
       ).run(id, p.name, p.code, p.instructions.join('\n'), `${site.address}, ${site.city}`, lat, lng,
-        p.radius, p.interval === RULES.defaultCheckInIntervalMinutes ? null : p.interval, true, p.armed, p.bill)).lastInsertRowid);
+        RULES.defaultGeofenceRadiusM, p.interval === RULES.defaultCheckInIntervalMinutes ? null : p.interval, true, p.armed, p.bill)).lastInsertRowid);
       posts[p.key] = { id: postId, siteId: id, siteKey: site.key, latitude: lat, longitude: lng,
-        geofence_radius_m: p.radius, interval: p.interval, armed: p.armed, name: p.name, code: p.code };
+        geofence_radius_m: RULES.defaultGeofenceRadiusM, roam: p.roam, interval: p.interval, armed: p.armed, name: p.name, code: p.code };
     }
   }
 
@@ -683,12 +683,16 @@ export async function seedExpansion(ctx) {
   const fenceOf = (post, lat, lng, accuracy) =>
     evaluateGeofence({ lat, lng, accuracy, post });
 
-  /** Where an officer stands at minute m of a shift at this post. */
+  /**
+   * Where an officer stands at minute m of a shift at this post. Every post's
+   * fence is 1,500 ft; `roam` is how far the post's beat reaches, and a beat
+   * of 200 m or more is a patrol, walked round rather than stood at.
+   */
+  const isPatrol = (post) => (post.roam || 0) >= 200;
   const positionAt = (post, m, seed) => {
-    const patrol = post.geofence_radius_m >= 200;
-    if (patrol) {
+    if (isPatrol(post)) {
       const angle = (m / 40) * Math.PI * 2 + seed;
-      return offsetPoint(post.latitude, post.longitude, post.geofence_radius_m * (0.35 + 0.25 * Math.sin(m / 17 + seed)), angle);
+      return offsetPoint(post.latitude, post.longitude, post.roam * (0.35 + 0.25 * Math.sin(m / 17 + seed)), angle);
     }
     return offsetPoint(post.latitude, post.longitude, 6 + rand() * 22, rand() * Math.PI * 2);
   };
@@ -787,7 +791,7 @@ export async function seedExpansion(ctx) {
         }
         const [lat, lng] = positionAt(post, m, k);
         const accuracy = (k + m) % 53 === 0 ? 140 : 4 + ((k + m) % 12);
-        addPing(w.user.id, entryId, post, when, lat, lng, accuracy, 'watch', post.geofence_radius_m >= 200 ? 1.1 : 0.2);
+        addPing(w.user.id, entryId, post, when, lat, lng, accuracy, 'watch', isPatrol(post) ? 1.1 : 0.2);
       }
       addPing(w.user.id, entryId, post, clockOut, outLat, outLng, 6, 'clock_out');
     }
@@ -798,12 +802,15 @@ export async function seedExpansion(ctx) {
   // week the same trail so the GPS report is not blank for half the company.
   const originals = await db.prepare(
     `SELECT te.id, te.user_id, te.post_id, te.clock_in_at, te.clock_out_at, te.clock_in_lat, te.clock_in_lng,
-            p.latitude, p.longitude, p.geofence_radius_m
+            p.latitude, p.longitude, p.geofence_radius_m, p.post_code
      FROM time_entries te JOIN posts p ON p.id = te.post_id
      WHERE te.clock_in_at >= ? AND te.user_id = ANY(?::int[])`
   ).all(toSql(pingCutoff), `{${Object.values(original).join(',')}}`);
+  // The originals' two beats: the riverfront exterior and the freight yard.
+  const ORIGINAL_ROAM = { 'RF-02': 250, 'GP-01': 300 };
   for (const [i, e] of originals.entries()) {
-    const post = { id: e.post_id, latitude: e.latitude, longitude: e.longitude, geofence_radius_m: e.geofence_radius_m };
+    const post = { id: e.post_id, latitude: e.latitude, longitude: e.longitude, geofence_radius_m: e.geofence_radius_m,
+      roam: ORIGINAL_ROAM[e.post_code] };
     const clockIn = new Date(e.clock_in_at);
     // An entry still open is somebody on post now: trail them up to a minute ago.
     const clockOut = e.clock_out_at ? new Date(e.clock_out_at) : new Date(now.getTime() - MINUTE);
@@ -871,7 +878,7 @@ export async function seedExpansion(ctx) {
         continue;
       }
       const [lat, lng] = positionAt(post, m, i + 40);
-      addPing(l.user.id, entryId, post, new Date(t), lat, lng, 4 + (i % 8), 'watch', post.geofence_radius_m >= 200 ? 1.1 : 0.1);
+      addPing(l.user.id, entryId, post, new Date(t), lat, lng, 4 + (i % 8), 'watch', isPatrol(post) ? 1.1 : 0.1);
     }
 
     // Check-ins answered up to now, one missed for the officer who went

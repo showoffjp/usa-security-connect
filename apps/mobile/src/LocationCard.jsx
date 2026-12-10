@@ -129,7 +129,7 @@ export function LocationCard({ status }) {
         {fix ? (
           <Text style={[S.small, S.muted]}>
             You: {fix.latitude.toFixed(5)}, {fix.longitude.toFixed(5)}
-            {fix.accuracy != null ? ` (±${fix.accuracy} m)` : ''} at {fmtTime(fix.at)}
+            {fix.accuracy != null ? ` (±${formatDistance(fix.accuracy)})` : ''} at {fmtTime(fix.at)}
           </Text>
         ) : (
           !problem && <Text style={[S.small, S.muted]}>Finding you...</Text>
@@ -140,7 +140,7 @@ export function LocationCard({ status }) {
               {inside
                 ? `Inside the geofence - ${formatDistance(offset.distance)} from the post.`
                 : offset.status === 'unverified'
-                  ? `GPS too weak to verify (±${offset.accuracy} m).`
+                  ? `GPS too weak to verify (±${formatDistance(offset.accuracy)}).`
                   : `${formatDistance(offset.distance)} from your post${offset.heading ? `, head ${offset.heading}` : ''}.`}
             </Text>
             {outside && onDuty && (

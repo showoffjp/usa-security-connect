@@ -143,7 +143,7 @@ function TrackDialog({ officer, onClose }) {
                           <StatusChip value={p.geofence} />
                         </td>
                         <td className="num">{formatDistance(p.distance_m)}</td>
-                        <td className="num">{p.accuracy != null ? `±${Math.round(p.accuracy)} m` : '--'}</td>
+                        <td className="num">{p.accuracy != null ? `±${formatDistance(p.accuracy)}` : '--'}</td>
                         <td>
                           <a
                             className="small"
@@ -184,7 +184,7 @@ function LocationCell({ o, staleAfter }) {
       </div>
       <div className="tiny muted">
         {loc.minutes_ago != null ? `Seen ${loc.minutes_ago <= 0 ? 'just now' : `${loc.minutes_ago} min ago`}` : ''}
-        {loc.accuracy ? ` · ±${Math.round(loc.accuracy)} m` : ''}
+        {loc.accuracy ? ` · ±${formatDistance(loc.accuracy)}` : ''}
         {o.gps_stale && (
           <>
             {' '}

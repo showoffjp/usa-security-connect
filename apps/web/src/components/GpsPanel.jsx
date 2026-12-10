@@ -155,7 +155,7 @@ export default function GpsPanel({ status }) {
                   {fix.latitude.toFixed(5)}, {fix.longitude.toFixed(5)}
                 </div>
                 <div className="tiny muted">
-                  {fix.accuracy != null ? `accurate to ±${fix.accuracy} m` : 'accuracy unknown'} · {fmtTime(fix.at)}
+                  {fix.accuracy != null ? `accurate to ±${formatDistance(fix.accuracy)}` : 'accuracy unknown'} · {fmtTime(fix.at)}
                 </div>
               </>
             ) : (
@@ -203,7 +203,7 @@ export default function GpsPanel({ status }) {
               <>
                 <Icon name="alert" size={18} />
                 <span>
-                  <strong>GPS signal too weak to verify</strong> (±{shown.accuracy} m). About {formatDistance(shown.distance)} from the post.
+                  <strong>GPS signal too weak to verify</strong> (±{formatDistance(shown.accuracy)}). About {formatDistance(shown.distance)} from the post.
                 </span>
               </>
             ) : (

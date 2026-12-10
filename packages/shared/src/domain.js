@@ -667,8 +667,12 @@ export const RULES = {
   checkInWindowMinutes: 10,
   /** Shift left open this long past the scheduled end is auto-closed and flagged. */
   autoClockOutAfterMinutes: 120,
-  /** Default radius around a post within which GPS clock-in is accepted. */
-  defaultGeofenceRadiusM: 150,
+  /**
+   * Default radius around a post within which a GPS clock-in, clock-out or
+   * check-in counts as on post: 1,500 ft. Whole metres, rounded up, so a
+   * phone 1,500 ft away is still inside.
+   */
+  defaultGeofenceRadiusM: 458,
   /** Worst GPS accuracy (metres) we still trust for a geofence decision. */
   maxTrustedAccuracyM: 100,
   /** Failed PIN attempts before the account locks. */
@@ -756,6 +760,10 @@ export function evaluateGeofence({ lat, lng, accuracy, post }) {
   const radius = post.geofence_radius_m || RULES.defaultGeofenceRadiusM;
   const distance = distanceMeters(lat, lng, post.latitude, post.longitude);
   if (accuracy != null && accuracy > RULES.maxTrustedAccuracyM) {
+    // A rough fix still proves the officer is on post when even the far edge
+    // of its circle of error is inside the fence: a phone indoors 300 ft from
+    // the post, good only to 800 ft, is inside a 1,500 ft fence wherever it is.
+    if (distance + accuracy <= radius) return { status: 'inside', distance, radius, accuracy };
     return { status: 'unverified', distance, radius, accuracy };
   }
   return { status: distance <= radius ? 'inside' : 'outside', distance, radius, accuracy };
@@ -776,19 +784,40 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 export const compassPoint = (degrees) =>
   degrees == null ? null : COMPASS[Math.round(degrees / 45) % 8];
 
-/** "1.2 km" or "340 m" - how far, in the unit a person would say out loud. */
-export function formatDistance(meters) {
-  if (meters == null) return '--';
-  if (meters < 1000) return `${Math.round(meters)} m`;
-  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`;
+export const FEET_PER_METRE = 3.28084;
+const FEET_PER_MILE = 5280;
+const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** A distance in feet, as an admin types a fence: to the nearest 10 ft (whole feet under 100). */
+export function metresToFeet(meters) {
+  const ft = meters * FEET_PER_METRE;
+  return ft < 100 ? Math.round(ft) : Math.round(ft / 10) * 10;
 }
+
+/** The fence, in whole metres, that takes in everyone up to `feet` away. */
+export const feetToFenceMetres = (feet) => Math.ceil(feet / FEET_PER_METRE);
+
+/**
+ * "1,500 ft" or "2.4 mi" - how far, in the unit a person in the US would say
+ * out loud. Distances are kept in metres; this is only how they are shown.
+ */
+export function formatDistance(meters) {
+  if (meters == null || Number.isNaN(Number(meters))) return '--';
+  const ft = Number(meters) * FEET_PER_METRE;
+  if (ft < FEET_PER_MILE) return `${withCommas(metresToFeet(Number(meters)))} ft`;
+  const mi = ft / FEET_PER_MILE;
+  return `${mi < 10 ? mi.toFixed(1) : withCommas(Math.round(mi))} mi`;
+}
+
+/** "2.4 mi" from kilometres, for the distances dispatch works out. */
+export const formatKm = (km) => (km == null ? '--' : formatDistance(km * 1000));
 
 /**
  * Where a person is relative to where they should be.
  *
  * `from` is the officer's actual fix and `to` the assigned post. The bearing
  * is the direction the officer must walk to get back, so the officer app can
- * say "340 m, head NE" rather than just "outside".
+ * say "1,120 ft, head NE" rather than just "outside".
  */
 export function locationOffset({ lat, lng, accuracy = null, post }) {
   const fence = evaluateGeofence({ lat, lng, accuracy, post });
