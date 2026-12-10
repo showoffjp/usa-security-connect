@@ -466,8 +466,8 @@ function PostDialog({ post, sites, company, onClose, onSaved }) {
         <fieldset>
           <legend>Check-ins &amp; status</legend>
           <div className="stack">
-            <Field label="Status check-ins" hint={checkInHint}>
-              <select id="post-check-ins" value={form.checkInIntervalMin} onChange={set('checkInIntervalMin')}>
+            <Field id="post-check-ins" label="Status check-ins" hint={checkInHint}>
+              <select value={form.checkInIntervalMin} onChange={set('checkInIntervalMin')}>
                 <option value="">{company ? `Company setting (${company.label.toLowerCase()})` : 'Company setting'}</option>
                 <option value="0">Off: the officer stays inside</option>
                 {CHECK_IN_CHOICES.filter((m) => m > 0).map((m) => (
@@ -512,7 +512,11 @@ export default function SitesPage() {
 
   const load = async () => {
     try {
-      setData(await api.get('/admin/sites'));
+      // The company's interval with the posts, so the table and the post
+      // dialog never show a post that follows it without saying what it is.
+      const [sites, checkIns] = await Promise.all([api.get('/admin/sites'), api.get('/admin/settings/check-ins').catch(() => null)]);
+      if (checkIns) setCompany(checkIns);
+      setData(sites);
     } catch (err) {
       toast.error(err.message);
       setData({ sites: [], posts: [] });

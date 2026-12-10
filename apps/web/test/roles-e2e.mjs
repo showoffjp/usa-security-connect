@@ -2162,7 +2162,10 @@ for (const u of STAFF) {
   await admin.page.click('#check-in-settings button:has-text("Save")');
   await admin.page.waitForSelector('.toast:has-text("every 30 min")', { timeout: 10000 });
   log((await api('/admin/settings/check-ins', adminToken)).everyMin === 30, 'an administrator sets check-ins every 30 minutes for the company');
-  await api('/admin/settings/check-ins', adminToken, { method: 'PUT', body: JSON.stringify({ everyMin: 60 }) });
+  await admin.page.selectOption('#check-in-every', '60');
+  await admin.page.click('#check-in-settings button:has-text("Save")');
+  await admin.page.waitForSelector('.toast:has-text("every hour at posts")', { timeout: 10000 });
+  log((await api('/admin/settings/check-ins', adminToken)).everyMin === 60, 'and back to every hour');
 
   // Every demo post takes in a phone up to 1,500 ft away, and the fence is set in feet.
   const deskRow = admin.page.locator('tr', { hasText: desk.name });
