@@ -40,7 +40,9 @@ This is the design idea the whole thing rests on:
    timesheet, the compliance flag if they were late, the client's coverage
    record, the daily activity report, and the invoice line.
 2. An officer scans a checkpoint. That becomes patrol proof for the client and
-   evidence of service for the contract.
+   evidence of service for the contract. It is proof only because the officer's
+   app is never sent a tag's code (except on the demo, which has no tags on any
+   wall): keep it that way, and keep the server checking the code it is given.
 3. An officer files an incident. That becomes the review queue, the daily
    report, and the client's incident history.
 
