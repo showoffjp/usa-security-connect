@@ -55,6 +55,12 @@ export async function raiseFlag({ userId, type, occurredAt, refType, refId, deta
  * the company's when the post follows the default, counted from the clock-in
  * and then from each one due. 0 means no check-ins at that post.
  * Officers must acknowledge within `window_minutes` or the check is missed.
+ *
+ * One is never queued already due. Counted that way it would be when check-ins
+ * are turned on at a post part way through a shift, when a supervisor enters a
+ * clock-in after the fact, or when nothing has looked for hours: the officer
+ * was never asked for it, so it is counted from now instead, and nobody is
+ * flagged for check-ins from before they were asked.
  */
 const pendingCheckIn = (timeEntryId) =>
   db.prepare(`SELECT * FROM status_checks WHERE time_entry_id = ? AND status = 'pending' ORDER BY due_at LIMIT 1`).get(timeEntryId);
@@ -69,12 +75,16 @@ export async function scheduleNextCheckIn(timeEntry, post) {
   if (open && windowClosed(open)) return (await missCheckIn(open)) || pendingCheckIn(timeEntry.id);
   if (open) return open;
 
+  // Ones withdrawn when check-ins were turned off do not count: turned back
+  // on, they pick up from the last one the officer was actually asked for.
   const last = (await db
-    .prepare(`SELECT MAX(due_at) AS last_due FROM status_checks WHERE time_entry_id = ?`)
+    .prepare(`SELECT MAX(due_at) AS last_due FROM status_checks WHERE time_entry_id = ? AND status <> 'cancelled'`)
     .get(timeEntry.id))?.last_due;
 
   const from = last ? new Date(fromSql(last)) : new Date(fromSql(timeEntry.clock_in_at));
-  const due = new Date(from.getTime() + interval * 60000);
+  const now = Date.now();
+  let due = new Date(from.getTime() + interval * 60000);
+  if (due.getTime() <= now) due = new Date(now + interval * 60000);
 
   const info = (await db
     .prepare(
@@ -101,6 +111,46 @@ export async function withdrawCheckInsTurnedOff() {
     )
     .run(await defaultCheckInMinutes());
   return changes;
+}
+
+/**
+ * Shifts already running, brought into line after an administrator changes
+ * how often check-ins come, for the company or one post: withdrawn where they
+ * are now off; the first queued where they have just been turned on, counted
+ * from the clock-in or from now, whichever is later; and one already waiting
+ * brought forward when the new interval is shorter, so nobody waits out the
+ * old one. Returns how many of each, and how many running shifts check in.
+ */
+export async function applyCheckInSettings({ postId = null, following = false, now = new Date() } = {}) {
+  const withdrawn = await withdrawCheckInsTurnedOff();
+  const fallback = await defaultCheckInMinutes();
+  // Only the post that changed, or the posts that follow the company's.
+  const scope = postId ? 'AND p.id = ?' : following ? 'AND p.check_in_interval_min IS NULL' : '';
+  const running = await db
+    .prepare(
+      `SELECT te.*, p.check_in_interval_min AS post_every
+       FROM time_entries te JOIN posts p ON p.id = te.post_id
+       WHERE te.clock_out_at IS NULL AND COALESCE(p.check_in_interval_min, ?) > 0 ${scope}`
+    )
+    .all(...(postId ? [fallback, postId] : [fallback]));
+  let queued = 0;
+  let moved = 0;
+  for (const entry of running) {
+    const every = entry.post_every == null ? fallback : Number(entry.post_every);
+    const waiting = await pendingCheckIn(entry.id);
+    if (!waiting) {
+      if (await scheduleNextCheckIn(entry, { check_in_interval_min: every })) queued += 1;
+      continue;
+    }
+    const soonest = new Date(now.getTime() + every * 60000);
+    if (new Date(fromSql(waiting.due_at)) > soonest) {
+      await db
+        .prepare(`UPDATE status_checks SET due_at = ?, notified_at = NULL WHERE id = ? AND status = 'pending'`)
+        .run(toSql(soonest), waiting.id);
+      moved += 1;
+    }
+  }
+  return { withdrawn, queued, moved, checkingIn: running.length };
 }
 
 /** The check-in the officer is being asked for right now, if any. */

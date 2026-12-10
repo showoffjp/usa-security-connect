@@ -2167,10 +2167,22 @@ for (const u of STAFF) {
   // Every demo post takes in a phone up to 1,500 ft away, and the fence is set in feet.
   const deskRow = admin.page.locator('tr', { hasText: desk.name });
   log(await deskRow.locator('td:has-text("1,500 ft")').count() >= 1, 'the posts table shows the fence in feet: 1,500 ft');
+  // The visitor desk is indoors all shift, so it has no check-ins; a patrol post has them.
+  log(await deskRow.locator('td:has-text("Off"):has-text("Stays inside")').count() === 1, 'the posts table shows check-ins off at the indoor visitor desk');
+  const patrolRow = admin.page.locator('tr', { hasText: 'Parking Garage Patrol' });
+  log(await patrolRow.locator('td:has-text("Every 45 min")').count() === 1, 'and every 45 minutes at the garage patrol');
+  log(await admin.page.locator('tr', { hasText: 'Lobby Security Desk' }).locator('td:has-text("Every hour"):has-text("Company setting")').count() === 1,
+    'a post that follows the company says what that comes to: every hour');
   await deskRow.locator('button:has-text("Edit")').click();
   const fenceField = admin.page.getByLabel('Geofence radius (feet)');
   await fenceField.waitFor();
   log(await fenceField.inputValue() === '1500', 'the post dialog has the fence in feet, at 1,500');
+  log(await admin.page.locator('#post-check-ins').inputValue() === '0' &&
+    await admin.page.locator('#post-check-ins option[value="0"]').textContent() === 'Off: the officer stays inside' &&
+    await admin.page.locator('#post-check-ins option[value=""]').textContent() === 'Company setting (every hour)',
+  'its check-ins are Off, the officer stays inside; the company setting is spelled out as every hour');
+  log(await admin.page.locator('[role="dialog"] :text("No check-ins here")').count() === 1, 'and the hint says no check-ins, for a post inside the store or building');
+  await checkScreen('admin: a post with check-ins off', admin.page, admin.problems);
   log(await admin.page.locator('[role="dialog"] :text("The circle is the 1,500 ft geofence")').count() >= 1, 'and the map says the circle is the 1,500 ft geofence');
   await fenceField.fill('1200');
   await admin.page.click('[role="dialog"] button:has-text("Save")');
@@ -2201,6 +2213,7 @@ for (const u of STAFF) {
     await phone.page.waitForSelector('#check-in', { timeout: 10000 });
     log(await phone.page.locator('#check-in :text("Next check-in at")').count() === 1 && await phone.page.locator('#check-in button').count() === 0,
       'their home screen says when the next check-in is, with no button yet');
+    log((await phone.page.locator('#post-check-ins').textContent()) === 'Every hour, from clock-in to clock-out', 'and their post card says check-ins are every hour');
     await checkScreen('officer: next check-in', phone.page, phone.problems);
     await phone.page.clock.fastForward('56:00');
     await phone.page.waitForSelector('#check-in button:has-text("Check in")', { timeout: 20000 });
@@ -2212,6 +2225,37 @@ for (const u of STAFF) {
     log(true, 'checking in sends where they are, says it was at the post, and the card goes back to the next one');
     const punch = (await api(`/admin/punches?type=check_in&userId=${clockIn.entry.user_id}`, adminToken)).punches?.[0];
     log(punch?.geofence === 'inside', 'the punch log has the check-in, inside the geofence');
+
+    // The administrator turns check-ins off at the lobby while they are on
+    // shift, then back on: their phone follows both, straight away.
+    const office = await watchedPage({ width: 1440, height: 900 });
+    await staffSignIn(office.page, '1001', '2468');
+    const setLobby = async (value) => {
+      await office.page.goto(WEB + '/admin/sites');
+      await office.page.locator('tr', { hasText: lobby.name }).locator('button:has-text("Edit")').click();
+      await office.page.selectOption('#post-check-ins', value);
+    };
+    await setLobby('0');
+    log(await office.page.locator('[role="dialog"] :text("Officers on shift here now get the change straight away")').count() === 1,
+      'turning them off, the dialog says officers on shift there get the change straight away');
+    await office.page.click('[role="dialog"] button:has-text("Save")');
+    await office.page.waitForSelector('.toast:has-text("Check-ins are off here")', { timeout: 10000 });
+    log(true, 'saved, the toast says check-ins are off there and the waiting one was withdrawn');
+    await phone.page.reload();
+    await phone.page.waitForSelector('#post-check-ins', { timeout: 10000 });
+    log(await phone.page.locator('#check-in').count() === 0 && (await phone.page.locator('#post-check-ins').textContent()) === 'None at this post',
+      'the officer on shift has no check-in card any more, and the post card says none at this post');
+    await checkScreen('officer: a post with no check-ins', phone.page, phone.problems);
+    await setLobby('');
+    await office.page.click('[role="dialog"] button:has-text("Save")');
+    await office.page.waitForSelector('.toast:has-text("Check-ins every hour here, including for the")', { timeout: 10000 });
+    log(true, 'back to the company setting, the toast says hourly check-ins reach the officers on shift there now');
+    await office.context.close();
+    await phone.page.reload();
+    await phone.page.waitForSelector('#check-in :text("Next check-in at")', { timeout: 10000 });
+    const after = await api('/timeclock/check-in', who.token);
+    log(after.checkIns?.every_min === 60 && new Date(after.checkIn?.due_at) > Date.now(),
+      'their phone has the next check-in again, an hour on, not one already missed');
     await phone.context.close();
     await api('/timeclock/clock-out', who.token, { method: 'POST', body: JSON.stringify({ latitude: lobby.latitude, longitude: lobby.longitude, accuracy: 5 }) });
   }

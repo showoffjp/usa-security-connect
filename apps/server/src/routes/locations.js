@@ -7,7 +7,7 @@ import { ROLES, LOCATION_RULES, CHECK_IN_CHOICES, checkInLabel, formatDistance }
 import { locationCheck, checkSite, siteAddress, postAddress } from '../services/locations.js';
 import { geocodeAddress } from '../services/geocode.js';
 import { getSetting, setSetting } from '../services/settings.js';
-import { withdrawCheckInsTurnedOff } from '../services/compliance.js';
+import { applyCheckInSettings } from '../services/compliance.js';
 
 /**
  * Where sites and posts are (see services/locations.js), and the company
@@ -110,6 +110,7 @@ const checkInView = async () => {
     choices: CHECK_IN_CHOICES.map((m) => ({ value: m, label: checkInLabel(m) })),
     postsFollowing: posts.filter((p) => p.m == null).length,
     postsOwn: posts.filter((p) => p.m != null).length,
+    postsOff: posts.filter((p) => p.m != null && Number(p.m) === 0).length,
   };
 };
 
@@ -128,8 +129,9 @@ locationsRouter.put(
     const { everyMin } = parse(z.object({ everyMin: z.number().int().refine((m) => CHECK_IN_CHOICES.includes(m), 'Choose one of the listed intervals.') }), req.body);
     const before = await getSetting('checkIns.everyMin');
     await setSetting('checkIns.everyMin', everyMin, req.user.id);
-    if (!everyMin) await withdrawCheckInsTurnedOff();
+    // Officers on shift at the posts that follow it get the change now.
+    const applied = Number(before) === everyMin ? null : await applyCheckInSettings({ following: true });
     await audit(req.user.id, 'settings.check_ins', 'settings', null, { from: before, to: everyMin }, req.ip);
-    res.json(await checkInView());
+    res.json({ ...(await checkInView()), applied });
   })
 );

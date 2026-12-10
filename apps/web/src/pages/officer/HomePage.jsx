@@ -690,6 +690,9 @@ function OverrideDialog({ detail, onCancel, onConfirm }) {
   );
 }
 
+/** Whether a post asks for status check-ins, in the officer's words. */
+const checkInsText = (plan) => (plan.every_min ? `${plan.label}, from clock-in to clock-out` : 'None at this post');
+
 /* ---------------------------------------------------------------- page -- */
 
 export default function HomePage() {
@@ -885,6 +888,12 @@ export default function HomePage() {
                         </dd>
                       </>
                     )}
+                  </>
+                )}
+                {(onDuty ? status.checkIns : shift?.check_ins) && (
+                  <>
+                    <dt>Check-ins</dt>
+                    <dd id="post-check-ins">{checkInsText(onDuty ? status.checkIns : shift.check_ins)}</dd>
                   </>
                 )}
                 {!onDuty && lastEntry && (

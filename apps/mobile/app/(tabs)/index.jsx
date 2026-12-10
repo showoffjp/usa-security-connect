@@ -119,6 +119,9 @@ function CheckInCard({ checkIn, plan, onAnswered, notify }) {
 
 /* ---------------------------------------------------------------- home -- */
 
+/** Whether a post asks for status check-ins, in the officer's words. */
+const checkInsText = (plan) => (plan.every_min ? `${plan.label}, from clock-in to clock-out` : 'None at this post');
+
 export default function HomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
@@ -289,6 +292,10 @@ export default function HomeScreen() {
                     onDuty && checkIn && !checkIn.is_open && [
                       'Next check-in',
                       `${fmtTime(checkIn.due_at)} (${fmtRelative(checkIn.due_at)})`,
+                    ],
+                    (onDuty ? status.checkIns : shift?.check_ins) && [
+                      'Check-ins',
+                      checkInsText(onDuty ? status.checkIns : shift.check_ins),
                     ],
                     !onDuty && lastEntry && [
                       'Last clock-out',

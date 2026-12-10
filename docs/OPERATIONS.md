@@ -141,9 +141,25 @@ officer's own screen when it looks first, so a deployment that sweeps rarely sti
 moves them on to the next one on time (and the flag is raised only once).
 
 Set the company's interval on Sites & posts (administrators), and override it on
-any post that needs more or fewer; a post set to *Off* has none. Turning check-ins
-off, for the company or one post, withdraws any already waiting there, so nobody is
-pushed for one or marked as having missed it.
+any post that needs more or fewer; a post set to *Off* has none. Use *Off* for a
+post where the officer stays inside the store or building all shift, and hourly (or
+tighter) for patrols and posts outside. The officer's post card says which before
+they clock in.
+
+A change reaches the officers already on shift at the post at once, for the company
+or one post:
+
+- **Turned off** — any check-in already waiting there is withdrawn, so nobody is
+  pushed for one or marked as having missed it.
+- **Turned on** — each officer on shift there gets one queued straight away, an
+  interval after the last one they were asked for or their clock-in, or from now if
+  that has already passed. Nobody is flagged for check-ins from before they were
+  turned on.
+- **Made more frequent** — the one waiting is brought forward to an interval from
+  now; made less frequent, it stays where it was.
+
+A check-in is never queued already due: a clock-in a supervisor enters hours after
+the fact gets its first an interval from then, not a row of missed ones.
 
 ## Correcting where a punch was made
 

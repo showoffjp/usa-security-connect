@@ -11,13 +11,19 @@
  * post, withdraws the ones already waiting, so nobody is pushed for one or
  * marked as having missed it.
  *
+ * Check-ins are set post by post: hourly where the officer patrols, off where
+ * they stay inside the store. Turned on part way through a shift, the officer
+ * on duty is asked from then on, an interval from now, and never flagged for
+ * the ones they would have had before; made more frequent, the one waiting is
+ * brought forward.
+ *
  * USC_PGLITE_MEMORY gives this its own throwaway database, like flags.mjs.
  */
 
 process.env.USC_PGLITE_MEMORY = '1';
 
 const { db, migrate } = await import('../src/lib/db.js');
-const { sweep, toSql, scheduleNextCheckIn, currentCheckIn, withdrawCheckInsTurnedOff } = await import('../src/services/compliance.js');
+const { sweep, toSql, scheduleNextCheckIn, currentCheckIn, withdrawCheckInsTurnedOff, applyCheckInSettings } = await import('../src/services/compliance.js');
 const { setSetting } = await import('../src/services/settings.js');
 
 let failed = 0;
@@ -46,10 +52,16 @@ const onDuty = async (postId, minutesAgo) => {
 const post = (postId) => row(`SELECT * FROM posts WHERE id = ?`, postId);
 const missedFlags = (checkId) => row(`SELECT COUNT(*) AS n FROM flags WHERE type = 'missed_check_in' AND ref_id = ?`, checkId).then((r) => Number(r.n));
 
+// A check-in as the clock-in queued it, due `minutesAgo` ago and not answered.
+const queuedAtClockIn = async (entry, minutesAgo) => {
+  const checkId = await id(`INSERT INTO status_checks (time_entry_id, user_id, due_at, window_minutes) VALUES (?,?,?,10)`,
+    entry.id, entry.user_id, toSql(ago(minutesAgo)));
+  return row(`SELECT * FROM status_checks WHERE id = ?`, checkId);
+};
+
 /* An officer clocked in 75 minutes ago: the first was due 15 minutes ago, and its 10 minutes to answer ran out 5 minutes ago. */
 const late = await onDuty(lobby, 75);
-const first = await scheduleNextCheckIn(late, await post(lobby));
-log(Math.abs(new Date(first.due_at) - ago(15)) < MIN, 'the first check-in fell due an hour after the clock-in');
+const first = await queuedAtClockIn(late, 15);
 
 const next = await scheduleNextCheckIn(late, await post(lobby));
 const firstNow = await row(`SELECT status FROM status_checks WHERE id = ?`, first.id);
@@ -66,7 +78,7 @@ log((await scheduleNextCheckIn(late, await post(lobby)))?.id === next.id, 'nor q
 
 /* One clocked in 65 minutes ago: due 5 minutes ago, still inside its 10 minutes. */
 const answering = await onDuty(lobby, 65);
-const due = await scheduleNextCheckIn(answering, await post(lobby));
+const due = await queuedAtClockIn(answering, 5);
 const again = await scheduleNextCheckIn(answering, await post(lobby));
 log(again.id === due.id && (await row(`SELECT status FROM status_checks WHERE id = ?`, due.id)).status === 'pending',
   'one overdue but still inside its window waits to be answered');
@@ -92,6 +104,73 @@ log((await withdrawCheckInsTurnedOff()) === 1 && (await status(dockCheck.id)) ==
 await sweep(new Date(Date.now() + 3 * 60 * MIN));
 log((await missedFlags(next.id)) + (await missedFlags(due.id)) + (await missedFlags(dockCheck.id)) === 0,
   'so the sweep, hours later, holds none of them against anybody');
+
+/* ---------------------------------------- set post by post, mid-shift --- */
+
+await setSetting('checkIns.everyMin', 60);
+const near = (a, b, label) => log(Math.abs(new Date(a) - new Date(b)) < MIN, label, `${new Date(a).toISOString()} vs ${new Date(b).toISOString()}`);
+const pendingFor = (entryId) => row(`SELECT * FROM status_checks WHERE time_entry_id = ? AND status = 'pending'`, entryId);
+const flagsFor = (entryId) => row(
+  `SELECT COUNT(*) AS n FROM flags f JOIN status_checks sc ON sc.id = f.ref_id
+   WHERE f.type = 'missed_check_in' AND sc.time_entry_id = ?`, entryId).then((r) => Number(r.n));
+
+/* A clock-in entered after the fact, three hours back: nothing is queued already due. */
+const backdated = await onDuty(lobby, 180);
+const fresh = await scheduleNextCheckIn(backdated, await post(lobby));
+near(fresh.due_at, Date.now() + 60 * MIN, 'a clock-in entered three hours late gets its first check-in an hour from now, not three already missed');
+await sweep(new Date());
+log((await flagsFor(backdated.id)) === 0, 'so the sweep flags nothing for the hours before');
+
+/* The store: the officer stays inside, so no check-ins. */
+const store = await id(`INSERT INTO posts (site_id, name, requires_gps, check_in_interval_min) VALUES (?, 'Inside the Store', false, 0)`, siteId);
+const shopper = await onDuty(store, 150);
+log((await scheduleNextCheckIn(shopper, await post(store))) === null && (await pendingFor(shopper.id)) == null,
+  'a post with check-ins off queues none for the officer inside');
+
+/* The administrator turns hourly check-ins on there, two and a half hours into the shift. */
+const justIn = await onDuty(store, 10);
+await db.prepare(`UPDATE posts SET check_in_interval_min = 60 WHERE id = ?`).run(store);
+const turnedOn = await applyCheckInSettings({ postId: store });
+log(turnedOn.queued === 2 && turnedOn.checkingIn === 2, 'turned on, the two officers on shift there get a check-in queued straight away', JSON.stringify(turnedOn));
+const shopperFirst = await pendingFor(shopper.id);
+near(shopperFirst.due_at, Date.now() + 60 * MIN, 'the one 2.5 hours in is first asked an hour from now');
+near((await pendingFor(justIn.id)).due_at, new Date(justIn.clock_in_at).getTime() + 60 * MIN, 'the one who clocked in ten minutes ago, an hour after their clock-in');
+await sweep(new Date());
+log((await flagsFor(shopper.id)) === 0 && !(await currentCheckIn(shopper.id)).is_overdue, 'and nobody is flagged for the hours check-ins were off');
+log((await applyCheckInSettings({ postId: store })).queued === 0, 'applied again, nothing more is queued');
+
+/* Made every 15 minutes: the one waiting an hour off is brought forward. */
+await db.prepare(`UPDATE posts SET check_in_interval_min = 15 WHERE id = ?`).run(store);
+const tighter = await applyCheckInSettings({ postId: store });
+log(tighter.moved === 2, 'made every 15 minutes, the two waiting are brought forward', JSON.stringify(tighter));
+near((await pendingFor(shopper.id)).due_at, Date.now() + 15 * MIN, 'to 15 minutes from now');
+log((await pendingFor(shopper.id)).id === shopperFirst.id, 'the same check-in, moved, not a second one');
+
+/* Made every two hours: one already due sooner stays where it is. */
+await db.prepare(`UPDATE posts SET check_in_interval_min = 120 WHERE id = ?`).run(store);
+const looser = await applyCheckInSettings({ postId: store });
+log(looser.moved === 0 && looser.queued === 0, 'made every two hours, the one due sooner is left alone');
+
+/* Off again, then back on: picks up after the last one actually asked for. */
+await db.prepare(`UPDATE posts SET check_in_interval_min = 0 WHERE id = ?`).run(store);
+const off = await applyCheckInSettings({ postId: store });
+log(off.withdrawn === 2 && (await pendingFor(shopper.id)) == null, 'turned off, the two waiting are withdrawn', JSON.stringify(off));
+await db.prepare(`UPDATE posts SET check_in_interval_min = 60 WHERE id = ?`).run(store);
+await applyCheckInSettings({ postId: store });
+near((await pendingFor(shopper.id)).due_at, Date.now() + 60 * MIN, 'back on, the withdrawn one does not count and the next is an hour from now');
+log((await flagsFor(shopper.id)) === 0, 'still nothing held against the officer inside the store');
+
+/* A change to one post leaves the officers at other posts alone. */
+const lobbyWaiting = await pendingFor(backdated.id);
+await db.prepare(`UPDATE posts SET check_in_interval_min = 15 WHERE id = ?`).run(store);
+await applyCheckInSettings({ postId: store });
+log((await pendingFor(backdated.id)).due_at.toString() === lobbyWaiting.due_at.toString(), "the lobby's check-in did not move when the store's changed");
+
+/* The company's interval, at the posts that follow it. */
+await setSetting('checkIns.everyMin', 30);
+const company = await applyCheckInSettings({ following: true });
+log(company.moved >= 1, 'the company made every 30 minutes, the lobby that follows it is brought forward', JSON.stringify(company));
+near((await pendingFor(backdated.id)).due_at, Date.now() + 30 * MIN, 'to 30 minutes from now');
 
 console.log(`\nCheck-in rules: ${failed ? `${failed} CHECK(S) FAILED.` : 'all checks passed.'}`);
 process.exit(failed ? 1 : 0);

@@ -31,7 +31,8 @@ import {
   LOCATION_RULES,
   formatDistance,
 } from '../shared.js';
-import { toSql, sweep, withdrawCheckInsTurnedOff } from '../services/compliance.js';
+import { toSql, sweep, applyCheckInSettings } from '../services/compliance.js';
+import { checkInMinutesFor } from '../services/settings.js';
 import { emailKind } from '../services/email.js';
 import { recordPayHistory } from '../services/payHistory.js';
 import { loadPricedEntries, personPay, groupBy } from '../services/payroll.js';
@@ -1827,9 +1828,19 @@ adminRouter.patch(
     if (b.instructions !== undefined) {
       await reviseOrders(post.id, b.instructions, req.user.id, 'Edited on the Sites screen');
     }
-    if (b.checkInIntervalMin === 0) await withdrawCheckInsTurnedOff();
     const saved = await db.prepare(`SELECT * FROM posts WHERE id = ?`).get(post.id);
-    res.json({ post: saved, location: await locationOf(saved.site_id, saved.id) });
+    // Check-ins turned on, off or changed here reach the officers on shift
+    // at the post now, not only from their next clock-in.
+    const checkIns = {
+      from: await checkInMinutesFor(post),
+      to: await checkInMinutesFor(saved),
+    };
+    if (checkIns.from !== checkIns.to) {
+      Object.assign(checkIns, await applyCheckInSettings({ postId: post.id }));
+      await audit(req.user.id, 'post.check_ins', 'post', post.id,
+        { from: post.check_in_interval_min, to: saved.check_in_interval_min, every: checkIns.to }, req.ip);
+    }
+    res.json({ post: saved, location: await locationOf(saved.site_id, saved.id), checkIns });
   })
 );
 

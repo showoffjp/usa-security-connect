@@ -134,7 +134,7 @@ function LocationCheck({ isAdmin, onEdit, onChanged, refreshKey }) {
  * How often officers check in, company-wide. A post can set its own; any that
  * does not follows this. The first is due this long after clocking in.
  */
-function CheckInSettings({ isAdmin, onChanged }) {
+function CheckInSettings({ isAdmin, onChanged, onLoaded }) {
   const toast = useToast();
   const [data, setData] = useState(null);
   const [value, setValue] = useState(null);
@@ -143,6 +143,7 @@ function CheckInSettings({ isAdmin, onChanged }) {
     api.get('/admin/settings/check-ins').then((d) => {
       setData(d);
       setValue(d.everyMin);
+      onLoaded?.(d);
     }, () => setData(null));
   }, []);
   if (!data) return null;
@@ -151,7 +152,9 @@ function CheckInSettings({ isAdmin, onChanged }) {
     try {
       const d = await api.put('/admin/settings/check-ins', { everyMin: Number(value) });
       setData(d);
-      toast.success(`Check-ins: ${d.label.toLowerCase()} at posts that follow the company setting.`);
+      onLoaded?.(d);
+      const onShift = d.applied?.checkingIn ? ` Officers on shift there have it now.` : '';
+      toast.success(`Check-ins: ${d.label.toLowerCase()} at posts that follow the company setting.${onShift}`);
       onChanged?.();
     } catch (err) {
       toast.error(err.message);
@@ -167,7 +170,11 @@ function CheckInSettings({ isAdmin, onChanged }) {
           <div className="tiny muted">
             After clocking in, officers get a Check in button at each interval until they clock out, and have {RULES.checkInWindowMinutes} minutes to
             answer. Where they were is checked against the post. {data.postsFollowing} post{data.postsFollowing === 1 ? '' : 's'} follow this;{' '}
-            {data.postsOwn} set their own.
+            {data.postsOwn} set their own{data.postsOff ? `, ${data.postsOff} with check-ins off` : ''}.
+          </div>
+          <div className="tiny muted" style={{ marginTop: 4 }}>
+            Each post can have its own on its Edit screen: hourly where the officer patrols or works outside, off where they stay inside the store or
+            building all shift.
           </div>
         </div>
         {isAdmin ? (
@@ -186,6 +193,14 @@ function CheckInSettings({ isAdmin, onChanged }) {
       </div>
     </div>
   );
+}
+
+/** What a post's saved check-in change did for the officers on shift there, for the toast. */
+function checkInChangeText(c) {
+  if (!c || c.from === c.to) return '';
+  if (!c.to) return ` Check-ins are off here${c.withdrawn ? `; ${c.withdrawn} waiting ${c.withdrawn === 1 ? 'was' : 'were'} withdrawn` : ''}.`;
+  const who = c.checkingIn ? `, including for the ${c.checkingIn === 1 ? 'officer' : `${c.checkingIn} officers`} on shift now` : '';
+  return ` Check-ins ${checkInLabel(c.to).toLowerCase()} here${who}.`;
 }
 
 /** The pin's origin as the dialogs send it. */
@@ -286,7 +301,7 @@ function SiteDialog({ site = null, onClose, onSaved }) {
   );
 }
 
-function PostDialog({ post, sites, onClose, onSaved }) {
+function PostDialog({ post, sites, company, onClose, onSaved }) {
   const toast = useToast();
   const editing = Boolean(post);
   const [busy, setBusy] = useState(false);
@@ -318,6 +333,18 @@ function PostDialog({ post, sites, onClose, onSaved }) {
   const fenceValid = fenceUnchanged || (Number.isFinite(fenceFeet) && fenceFeet >= FENCE_FEET.min && fenceFeet <= FENCE_FEET.max);
   const fenceMetres = fenceUnchanged ? post.geofence_radius_m ?? RULES.defaultGeofenceRadiusM : feetToFenceMetres(fenceFeet);
 
+  // What the officers here will get, and whether that is a change for any on shift now.
+  const everyMin = form.checkInIntervalMin === '' ? company?.everyMin : Number(form.checkInIntervalMin);
+  const everyBefore = !post ? null : post.check_in_interval_min == null ? company?.everyMin : Number(post.check_in_interval_min);
+  const checkInHint =
+    everyMin == null
+      ? 'Posts that follow the company setting check in as often as it says.'
+      : `${
+          everyMin
+            ? `From clock-in to clock-out the officer gets a Check in button ${checkInLabel(everyMin).toLowerCase()}, and has ${RULES.checkInWindowMinutes} minutes to answer; where they were is checked against this post. For patrols and posts outside.`
+            : 'No check-ins here: for a post where the officer stays inside the store or building all shift.'
+        }${post && everyBefore != null && everyMin !== everyBefore ? ' Officers on shift here now get the change straight away.' : ''}`;
+
   const save = async () => {
     if (!fenceValid) {
       toast.error(`The geofence has to be between ${fmtDist(feetToFenceMetres(FENCE_FEET.min))} and ${fmtDist(feetToFenceMetres(FENCE_FEET.max))}.`);
@@ -341,8 +368,9 @@ function PostDialog({ post, sites, onClose, onSaved }) {
       };
       const r = editing ? await api.patch(`/admin/posts/${post.id}`, payload) : await api.post('/admin/posts', payload);
       const v = r.location;
-      if (v && ['check', 'wrong', 'no_pin', 'no_match'].includes(v.state)) toast.error(`Saved, but: ${verdictText(v)}`);
-      else toast.success(`${editing ? 'Post updated' : 'Post added'}.${v ? ` ${verdictText(v)}` : ''}`);
+      const checkIns = checkInChangeText(r.checkIns);
+      if (v && ['check', 'wrong', 'no_pin', 'no_match'].includes(v.state)) toast.error(`Saved, but: ${verdictText(v)}${checkIns}`);
+      else toast.success(`${editing ? 'Post updated' : 'Post added'}.${v ? ` ${verdictText(v)}` : ''}${checkIns}`);
       onSaved();
     } catch (err) {
       toast.error(err.message);
@@ -438,13 +466,11 @@ function PostDialog({ post, sites, onClose, onSaved }) {
         <fieldset>
           <legend>Check-ins &amp; status</legend>
           <div className="stack">
-            <Field
-              label="Status check-ins"
-              hint={`From clock-in to clock-out the officer gets a Check in button at this interval, and has ${RULES.checkInWindowMinutes} minutes to answer. Where they were is checked against this post.`}
-            >
-              <select value={form.checkInIntervalMin} onChange={set('checkInIntervalMin')}>
-                <option value="">Company setting</option>
-                {CHECK_IN_CHOICES.map((m) => (
+            <Field label="Status check-ins" hint={checkInHint}>
+              <select id="post-check-ins" value={form.checkInIntervalMin} onChange={set('checkInIntervalMin')}>
+                <option value="">{company ? `Company setting (${company.label.toLowerCase()})` : 'Company setting'}</option>
+                <option value="0">Off: the officer stays inside</option>
+                {CHECK_IN_CHOICES.filter((m) => m > 0).map((m) => (
                   <option key={m} value={String(m)}>{checkInLabel(m)}</option>
                 ))}
               </select>
@@ -479,6 +505,8 @@ export default function SitesPage() {
   const [data, setData] = useState(null);
   const [siteDialog, setSiteDialog] = useState(null);
   const [postDialog, setPostDialog] = useState(null);
+  // The company's check-in interval, which posts without their own follow.
+  const [company, setCompany] = useState(null);
   // Bumped after a save, so the location check looks again.
   const [saved, setSaved] = useState(0);
 
@@ -516,7 +544,7 @@ export default function SitesPage() {
         )}
       </div>
 
-      <CheckInSettings isAdmin={isAdmin} onChanged={load} />
+      <CheckInSettings isAdmin={isAdmin} onChanged={load} onLoaded={setCompany} />
       <LocationCheck
         isAdmin={isAdmin}
         refreshKey={saved}
@@ -567,7 +595,7 @@ export default function SitesPage() {
                           <th>Post</th>
                           <th>Code</th>
                           <th>Geofence</th>
-                          <th>Check-in</th>
+                          <th>Check-ins</th>
                           <th>Flags</th>
                           {isAdmin && <th />}
                         </tr>
@@ -604,11 +632,17 @@ export default function SitesPage() {
                             </td>
                             <td className="small">
                               {p.check_in_interval_min == null ? (
-                                <span className="muted">Company setting</span>
+                                <>
+                                  {company ? company.label : 'Company setting'}
+                                  {company && <div className="tiny muted">Company setting</div>}
+                                </>
                               ) : p.check_in_interval_min ? (
                                 checkInLabel(p.check_in_interval_min)
                               ) : (
-                                <span className="muted">Off</span>
+                                <>
+                                  <span className="muted">Off</span>
+                                  <div className="tiny muted">Stays inside</div>
+                                </>
                               )}
                             </td>
                             <td>
@@ -649,6 +683,7 @@ export default function SitesPage() {
         <PostDialog
           post={postDialog.post}
           sites={data.sites}
+          company={company}
           onClose={() => setPostDialog(null)}
           onSaved={() => { setPostDialog(null); setSaved((n) => n + 1); load(); }}
         />

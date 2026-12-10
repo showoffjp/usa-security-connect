@@ -100,7 +100,7 @@ Three short walk-throughs. Each starts on the live demo's sign-in screen.
 12. Under **Rest & fatigue**, find the officer back on six hours after a late event, and the one on a seventh day in a row.
 13. Open **Late & no-shows**: who has not clocked in for a shift that has started, live, an officer who has said they are running late, and a shift called off sick that needs cover. Under **Text alerts**, add your mobile number and confirm it with the code (on the demo it is shown on screen) to be texted the next late start or no-show. The officer who called off has two more call-offs in the last fortnight: the alerts bell has them over the attendance points limit, and their record offers **Record a step** to coach them, which clears it.
 14. On that board, **Find cover** for the called-off shift: it is already out to four officers as an offer, one of whom said no. Tick another suggestion, or **Ask the top 3**, to ask more.
-15. Open **Sites & posts**: every pin passes the **Location check**, and **Status check-ins** are hourly. Open a post and see **Set from where I'm standing**.
+15. Open **Sites & posts**: every pin passes the **Location check**, and **Status check-ins** are hourly. The **Check-ins** column shows each post's own: **Off** at the indoor Harborview visitor desk and Research Park lab door, every 45 minutes on the garage patrol. Open a post and see **Set from where I'm standing**.
 16. Open the **Punch log** from five days ago: a clock-in the phone put well outside its post's 1,500 ft fence was corrected by Renata Diaz, who saw the officer there (look for **Corrected**). **Correct** opens it, with where the phone said and why it was moved. Under **Flags**, an officer checked in from about 2,000 ft away, past the fence: **Correct location** puts it at the post, or wherever you type, and closes the flag.
 
 **The client's view** (`riverfront-portal-01`)
@@ -666,7 +666,11 @@ EXPO_PUBLIC_API_URL=http://192.168.1.50:4000/api npm run mobile
   answer. Each answer sends where the officer is, judged against the post like a
   clock-in: "Checked in, at your post", or "Checked in, 340 m (1,115 ft) from your
   post", which raises a flag and shows in the punch log. Miss the window and it is
-  flagged automatically; the next is still queued so the cadence continues.
+  flagged automatically; the next is still queued so the cadence continues. Check-ins
+  are set post by post: hourly (or another interval) where the officer patrols or works
+  outside, **Off** where they stay inside the store or building all shift, and the post
+  card tells the officer which before they clock in ("Every hour, from clock-in to
+  clock-out" or "None at this post").
 - **Incident reports** — category, severity, what happened, how it was resolved,
   people involved and notified, police report number, cost recovery, and photos
   (camera or library on mobile).
@@ -1209,7 +1213,12 @@ and a supervisor can only read is noted where it matters.
   mean on post.
 - **Status check-ins** (top of Sites & posts) — how often officers check in after
   clocking in: every 15 minutes to every 4 hours, or off. The administrator sets the
-  company's interval; each post follows it or sets its own.
+  company's interval; each post follows it or sets its own on its Edit screen, where
+  *Company setting (every hour)* says what that comes to and *Off: the officer stays
+  inside* is for a post indoors all shift. The posts table shows each post's. A change
+  reaches officers already on shift there at once: turned on, their first comes an
+  interval from then (never one already missed for the time it was off); made more
+  frequent, the one waiting is brought forward; turned off, it is withdrawn.
 
 #### Time & pay
 
@@ -2048,7 +2057,11 @@ The suites, in the order they run:
   the punch log; the next is queued 30 minutes on; one answered from 1,450 ft is inside;
   one with a 1,300 ft fix is unverified and not held against them; a clock-out indoors
   on a rough fix wholly inside the fence is on post; a post switched to no check-ins
-  withdraws the one waiting and queues no more.
+  withdraws the one waiting and queues no more, and says so. Turned back on hourly while
+  the officer is on shift, every officer there gets one queued at once, an hour after the
+  last they were asked for and never one already past, with no missed check-in held
+  against them; saving the post unchanged touches nothing; back to the company's 30
+  minutes, the one waiting is brought forward to 30 minutes from then.
 - **`test/punch-locations.mjs`** — correcting where a punch was made. The demo's
   corrected clock-in shows in the punch log with who, why and the phone's own reading,
   and its flag closed. Officers and clients cannot see or make corrections, and a break
@@ -2069,7 +2082,15 @@ The suites, in the order they run:
   overdue but still inside its window waits; a post with its own interval keeps it.
   Turning check-ins off for the company withdraws those waiting at posts that follow it
   but not at a post with its own, turning one post's off withdraws its own, and no sweep
-  later holds a withdrawn one against anybody.
+  later holds a withdrawn one against anybody. Check-ins set post by post: a clock-in
+  entered three hours late gets its first an hour from now, not three already missed; a
+  post with them off (the officer stays inside the store) queues none; turned on
+  mid-shift, both officers there get one at once, the one 2.5 hours in an hour from now
+  and the one ten minutes in an hour after their clock-in, with nothing flagged for the
+  hours they were off; made every 15 minutes the waiting one is moved forward (not a
+  second queued), made every two hours it is left alone; off then on again picks up
+  after the last one actually asked for; a change to one post leaves others alone, and
+  the company's interval reaches the posts that follow it.
 - **`test/sweep.mjs`** — every endpoint, read from the source so new ones are
   included automatically. Every GET is called signed out, as an officer, a
   supervisor, an administrator and a client, then again with nonsense in every
@@ -2149,9 +2170,14 @@ The suites, in the order they run:
   - an administrator finds every pin accurate under **Location check**, sees a post pin
     dragged 900 m listed as wrong and puts it back with **Use the address**, sets
     check-ins every 30 minutes, sees a post's fence as 1,500 ft in the table, the post
-    dialog and its map, and sets it to 1,200 ft (kept as 366 m); an officer clocked in sees when the next check-in is,
-    the **Check in** button appears by itself five minutes before it is due (the page's
-    clock run forward), and checking in says it was at the post and lands in the punch log;
+    dialog and its map, and sets it to 1,200 ft (kept as 366 m); the table and dialog show
+    check-ins **Off** at the indoor visitor desk, every 45 minutes on the garage patrol and
+    *Company setting (every hour)* spelled out; an officer clocked in sees when the next
+    check-in is and that their post's are every hour, the **Check in** button appears by
+    itself five minutes before it is due (the page's clock run forward), and checking in
+    says it was at the post and lands in the punch log; the administrator then turns the
+    post's check-ins off while they are on shift (their card goes and the post card says
+    none at this post) and back on (the next is an hour on, not one already missed);
   - a supervisor corrects where an officer's phone put three punches: a clock-in 2,100 ft
     away put **At the post**, which closes its flag and shows as corrected, by whom and
     why; a clock-out at coordinates typed in (and a typo refused); and a check-in from
