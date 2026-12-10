@@ -39,12 +39,16 @@ function Gate() {
   useEffect(() => {
     if (loading) return;
 
-    const onAuthScreen = segments[0] === 'login' || segments[0] === 'change-pin';
+    const onLogin = segments[0] === 'login';
+    const onChangePin = segments[0] === 'change-pin';
 
-    if (!user && !onAuthScreen) router.replace('/login');
-    else if (user && mustChangePin && segments[0] !== 'change-pin') {
+    // Signed out: only the sign-in screen. A temporary PIN: only the screen
+    // that replaces it. Signed in: anywhere but the sign-in screen, the PIN
+    // screen included, which Account opens to change a PIN by choice.
+    if (!user && !onLogin) router.replace('/login');
+    else if (user && mustChangePin && !onChangePin) {
       router.replace('/change-pin?forced=1');
-    } else if (user && !mustChangePin && onAuthScreen) {
+    } else if (user && !mustChangePin && onLogin) {
       router.replace('/');
     }
   }, [user, loading, mustChangePin, segments, router]);

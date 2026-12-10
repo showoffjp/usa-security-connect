@@ -76,6 +76,8 @@ export default function ReportsScreen() {
               <Pressable
                 key={i.id}
                 onPress={() => open(i.id)}
+                accessibilityRole="button"
+                accessibilityHint="Opens the report"
                 style={[S.listItem, idx === incidents.length - 1 && { borderBottomWidth: 0 }]}
               >
                 <View style={S.grow}>

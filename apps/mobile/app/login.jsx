@@ -108,7 +108,11 @@ export default function LoginScreen() {
                 Enter your PIN
               </Text>
 
-              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 13 }}>
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'center', gap: 13 }}
+                accessible
+                accessibilityLabel={`${pin.length} ${pin.length === 1 ? 'digit' : 'digits'} entered`}
+              >
                 {Array.from({ length: Math.max(PIN_MIN, pin.length) }).map((_, i) => (
                   <View
                     key={i}
@@ -128,6 +132,9 @@ export default function LoginScreen() {
                     <Pressable
                       key={k}
                       disabled={busy}
+                      accessibilityRole="button"
+                      accessibilityLabel={k === 'back' ? 'Back to the employee code' : k === 'del' ? 'Delete a digit' : k}
+                      accessibilityState={{ disabled: !!busy }}
                       onPress={() => {
                         if (k === 'back') {
                           setStep('code');

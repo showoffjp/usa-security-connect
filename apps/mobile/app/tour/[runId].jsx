@@ -172,6 +172,8 @@ export default function TourRunScreen() {
               <Pressable
                 key={c.id}
                 onPress={() => setSheet(c)}
+                accessibilityRole="button"
+                accessibilityHint="Opens the checkpoint"
                 style={[S.listItem, i === checkpoints.length - 1 && { borderBottomWidth: 0 }]}
               >
                 <View
@@ -222,12 +224,10 @@ export default function TourRunScreen() {
         footer={
           sheet?.status === 'pending' && !finished ? (
             <>
-              <Button
-                title="Mark visited"
-                variant="primary"
-                busy={busy}
-                onPress={() => scan(sheet, sheet.nfc_tag_id)}
-              />
+              {/* A tap proves nothing about the tag, so it is recorded as
+                  marked by hand, as on the web; only a tag read or typed
+                  in counts as the tag. */}
+              <Button title="Mark visited" variant="primary" busy={busy} onPress={() => scan(sheet)} />
               <Button
                 title="Skip this checkpoint"
                 variant="ghost"
@@ -266,6 +266,9 @@ export default function TourRunScreen() {
                         disabled={busy}
                         onPress={() => setTask(t, t.status === 'done' ? 'pending' : 'done')}
                         hitSlop={8}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={t.label}
+                        accessibilityState={{ checked: t.status === 'done', disabled: busy }}
                       >
                         <View
                           style={{
@@ -292,6 +295,8 @@ export default function TourRunScreen() {
                         <Pressable
                           disabled={busy}
                           onPress={() => setTask(t, t.status === 'skipped' ? 'pending' : 'skipped')}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t.status === 'skipped' ? 'Undo skipping' : 'Skip'} ${t.label}`}
                         >
                           <Text style={[S.small, { color: C.muted, fontWeight: '700' }]}>
                             {t.status === 'skipped' ? 'Undo' : 'Skip'}

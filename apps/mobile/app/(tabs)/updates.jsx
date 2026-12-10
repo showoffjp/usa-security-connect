@@ -213,6 +213,8 @@ export default function UpdatesScreen() {
                 <Pressable
                   key={b.id}
                   onPress={() => openItem(b)}
+                  accessibilityRole="button"
+                  accessibilityHint={b.unread ? 'Unread. Opens the message' : 'Opens the message'}
                   style={[S.listItem, i === broadcasts.length - 1 && { borderBottomWidth: 0 }]}
                 >
                   <View style={S.grow}>
@@ -279,6 +281,8 @@ export default function UpdatesScreen() {
                 <Pressable
                   key={t.id}
                   onPress={() => router.push(`/thread/${t.id}`)}
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the conversation"
                   style={[S.listItem, i === threads.length - 1 && { borderBottomWidth: 0 }]}
                 >
                   <View style={S.grow}>
@@ -301,7 +305,7 @@ export default function UpdatesScreen() {
         <Card
           title="Time off"
           right={
-            <Pressable onPress={() => setTimeOff(true)}>
+            <Pressable onPress={() => setTimeOff(true)} accessibilityRole="button" accessibilityLabel="Request time off" hitSlop={10}>
               <Text style={{ color: C.brand600, fontWeight: '700', fontSize: 13 }}>Request</Text>
             </Pressable>
           }
@@ -337,8 +341,8 @@ export default function UpdatesScreen() {
 
         <Card title="Account">
           <View style={S.cardPad}>
-            <Text style={[S.small, S.strong]}>{user.full_name}</Text>
-            <Text style={S.tiny}>Employee code {user.employee_code}</Text>
+            <Text style={[S.small, S.strong]}>{user?.full_name}</Text>
+            <Text style={S.tiny}>Employee code {user?.employee_code}</Text>
             <Button title="Change PIN" variant="ghost" onPress={() => router.push('/change-pin')} />
             <Button title="Sign out" variant="danger" onPress={signOut} />
           </View>

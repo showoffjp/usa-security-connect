@@ -69,7 +69,12 @@ export default function ToursScreen() {
         </View>
 
         {!!data.activeRun && (
-          <Pressable style={[S.card, { borderColor: C.brand400 }]} onPress={() => router.push(`/tour/${data.activeRun.id}`)}>
+          <Pressable
+            style={[S.card, { borderColor: C.brand400 }]}
+            onPress={() => router.push(`/tour/${data.activeRun.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${data.activeRun.tour_name} is in progress. Continue it.`}
+          >
             <View style={[S.cardPad, S.rowBetween]}>
               <View style={S.grow}>
                 <Text style={[S.small, S.strong]}>{data.activeRun.tour_name} is in progress</Text>
@@ -97,7 +102,8 @@ export default function ToursScreen() {
                   </View>
                 </View>
                 <Button
-                  title={starting === t.id ? '...' : 'Start'}
+                  title={starting === t.id ? 'Starting' : 'Start'}
+                  label={`Start ${t.name}`}
                   variant="primary"
                   disabled={!!data.activeRun}
                   busy={starting === t.id}

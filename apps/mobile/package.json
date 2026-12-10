@@ -8,7 +8,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "bundle:check": "expo export --platform android --output-dir .expo-export-check",
-    "prebuild": "expo prebuild"
+    "prebuild": "expo prebuild",
+    "test": "jest",
+    "test:phones": "node tools/test-phones.mjs"
   },
   "dependencies": {
     "expo": "~57.0.27",
@@ -30,7 +32,12 @@
     "react-native-screens": "~4.26.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.25.0"
+    "@babel/core": "^7.25.0",
+    "@react-native/jest-preset": "0.86.3",
+    "@testing-library/react-native": "13.3.3",
+    "jest": "~29.7.0",
+    "jest-expo": "~57.0.5",
+    "react-test-renderer": "19.2.3"
   },
   "expo": {
     "doctor": {

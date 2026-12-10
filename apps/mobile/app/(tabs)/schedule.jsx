@@ -142,6 +142,8 @@ export default function ScheduleScreen() {
                     key={s.id}
                     disabled={!changeable}
                     onPress={() => setActioning(s)}
+                    accessibilityRole={changeable ? 'button' : undefined}
+                    accessibilityHint={changeable ? 'Swap or drop this shift' : undefined}
                     style={({ pressed }) => [
                       S.listItem,
                       i === g.items.length - 1 && { borderBottomWidth: 0 },

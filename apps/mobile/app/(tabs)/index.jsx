@@ -235,7 +235,7 @@ export default function HomeScreen() {
         <View>
           <Text style={S.eyebrow}>{fmtDay(new Date())}</Text>
           <Text style={S.h1}>
-            {greeting}, {user.first_name}
+            {greeting}, {user?.first_name}
           </Text>
         </View>
 
@@ -342,14 +342,26 @@ export default function HomeScreen() {
         <LastVisitCard />
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Pressable style={[S.card, S.grow]} onPress={() => router.push('/incident-new')}>
+          <Pressable
+            style={[S.card, S.grow]}
+            onPress={() => router.push('/incident-new')}
+            accessibilityRole="button"
+            accessibilityLabel="Report an incident"
+            accessibilityHint="Photos, cost recovery"
+          >
             <View style={[S.cardPad, { gap: 4 }]}>
               <Text style={{ fontSize: 22 }}>⚠</Text>
               <Text style={[S.small, S.strong]}>Report an incident</Text>
               <Text style={S.tiny}>Photos, cost recovery</Text>
             </View>
           </Pressable>
-          <Pressable style={[S.card, S.grow]} onPress={() => router.push('/tours')}>
+          <Pressable
+            style={[S.card, S.grow]}
+            onPress={() => router.push('/tours')}
+            accessibilityRole="button"
+            accessibilityLabel="Start a tour"
+            accessibilityHint="Scan checkpoints"
+          >
             <View style={[S.cardPad, { gap: 4 }]}>
               <Text style={{ fontSize: 22 }}>◎</Text>
               <Text style={[S.small, S.strong]}>Start a tour</Text>

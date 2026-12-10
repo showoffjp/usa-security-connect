@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, PanResponder, Pressable, Text, View, Modal as RNModal,
-  ScrollView, TextInput,
+  AccessibilityInfo, ActivityIndicator, Animated, Image, PanResponder, Platform, Pressable, Text, View,
+  Modal as RNModal, ScrollView, TextInput,
 } from 'react-native';
 import { C, S, chipTone } from './theme.js';
 
@@ -63,7 +63,12 @@ export function StatusChip({ value }) {
   return <Chip tone={tone}>{label}</Chip>;
 }
 
-export function Button({ title, onPress, variant = 'default', disabled, busy, style }) {
+/**
+ * A button VoiceOver and TalkBack announce as one: its title (or `label`,
+ * where the title alone is ambiguous, like a row of "Start"s), that it is a
+ * button, and when it is dimmed or working.
+ */
+export function Button({ title, label, onPress, variant = 'default', disabled, busy, style }) {
   const variantStyle = {
     primary: S.btnPrimary,
     navy: S.btnNavy,
@@ -76,6 +81,9 @@ export function Button({ title, onPress, variant = 'default', disabled, busy, st
     <Pressable
       onPress={onPress}
       disabled={disabled || busy}
+      accessibilityRole="button"
+      accessibilityLabel={label || title}
+      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
       style={({ pressed }) => [
         S.btn,
         variantStyle,
@@ -90,26 +98,43 @@ export function Button({ title, onPress, variant = 'default', disabled, busy, st
   );
 }
 
+/**
+ * A field's label, hint and error belong to the input inside it, so a screen
+ * reader says "Full name, required, text field" rather than "text field".
+ */
+const FieldContext = createContext(null);
+
 export function Field({ label, error, hint, required, children }) {
   return (
-    <View>
-      {!!label && (
-        <Text style={S.label}>
-          {label}
-          {required && <Text style={{ color: C.brand600 }}> *</Text>}
-        </Text>
-      )}
-      {children}
-      {!!hint && !error && <Text style={S.hint}>{hint}</Text>}
-      {!!error && <Text style={S.errorText}>{error}</Text>}
-    </View>
+    <FieldContext.Provider value={{ label, hint, error, required }}>
+      <View>
+        {!!label && (
+          <Text style={S.label}>
+            {label}
+            {required && <Text style={{ color: C.brand600 }}> *</Text>}
+          </Text>
+        )}
+        {children}
+        {!!hint && !error && <Text style={S.hint}>{hint}</Text>}
+        {!!error && (
+          <Text style={S.errorText} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        )}
+      </View>
+    </FieldContext.Provider>
   );
 }
 
 export function Input({ error, style, ...props }) {
+  const field = useContext(FieldContext);
+  const name = field?.label ? `${field.label}${field.required ? ', required' : ''}` : undefined;
+  const said = (typeof error === 'string' && error) || field?.error || field?.hint;
   return (
     <TextInput
       placeholderTextColor={C.muted}
+      accessibilityLabel={name}
+      accessibilityHint={said || undefined}
       style={[S.input, error && S.inputError, style]}
       {...props}
     />
@@ -202,13 +227,19 @@ export function Progress({ value, max = 100, ok = false }) {
 
 export function Segmented({ value, onChange, options }) {
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: C.surface3, borderRadius: 10, padding: 3, gap: 2 }}>
+    <View
+      accessibilityRole="tablist"
+      style={{ flexDirection: 'row', backgroundColor: C.surface3, borderRadius: 10, padding: 3, gap: 2 }}
+    >
       {options.map((o) => {
         const active = o.value === value;
         return (
           <Pressable
             key={o.value}
             onPress={() => onChange(o.value)}
+            accessibilityRole="tab"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: active }}
             style={[
               { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
               active && { backgroundColor: C.surface },
@@ -236,8 +267,10 @@ export function Sheet({ visible, title, onClose, children, footer }) {
           }}
         >
           <View style={S.cardHead}>
-            <Text style={S.h2}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={12}>
+            <Text style={S.h2} accessibilityRole="header">
+              {title}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
               <Text style={{ fontSize: 15, fontWeight: '700', color: C.muted }}>Close</Text>
             </Pressable>
           </View>
@@ -258,6 +291,8 @@ export function Sheet({ visible, title, onClose, children, footer }) {
 /**
  * Drag-to-confirm. A clock event is a payroll record, so it should never fire
  * from a pocket tap. The knob springs back unless it is dragged most of the way.
+ * VoiceOver and TalkBack cannot drag, so to them the control is one button: a
+ * double-tap (their "activate") confirms it, which a pocket cannot do.
  */
 export function SlideToAction({ label, onConfirm, variant = 'in', disabled = false, busy = false }) {
   const [width, setWidth] = useState(0);
@@ -286,20 +321,35 @@ export function SlideToAction({ label, onConfirm, variant = 'in', disabled = fal
           Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
           return;
         }
-        Animated.timing(x, { toValue: travelRef.current, duration: 90, useNativeDriver: true }).start();
-        setWorking(true);
-        try {
-          await onConfirm();
-        } finally {
-          setWorking(false);
-          Animated.timing(x, { toValue: 0, duration: 160, useNativeDriver: true }).start();
-        }
+        await confirmRef.current();
       },
     })
   ).current;
 
+  const confirm = async () => {
+    Animated.timing(x, { toValue: travelRef.current, duration: 90, useNativeDriver: true }).start();
+    setWorking(true);
+    try {
+      await onConfirm();
+    } finally {
+      setWorking(false);
+      Animated.timing(x, { toValue: 0, duration: 160, useNativeDriver: true }).start();
+    }
+  };
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
+
   return (
     <View
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Slide the knob all the way across. With VoiceOver or TalkBack, double-tap."
+      accessibilityState={{ disabled: locked, busy: busy || working }}
+      accessibilityActions={[{ name: 'activate', label }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'activate' && !lockedRef.current) confirm();
+      }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{
         height: 60,
@@ -349,12 +399,23 @@ export function useToastState() {
   return [toast, setToast];
 }
 
+/**
+ * What just happened, in a bar at the foot of the screen. VoiceOver and
+ * TalkBack read it out too: a sighted officer sees it, a blind one hears it.
+ */
 export function Toast({ toast }) {
+  const message = toast?.message;
+  useEffect(() => {
+    // Android reads the live region below by itself; iOS has to be told.
+    if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility?.(message);
+  }, [message]);
   if (!toast) return null;
   const bg = toast.tone === 'err' ? C.danger : toast.tone === 'ok' ? C.ok : C.ink2;
   return (
     <View
       pointerEvents="none"
+      accessibilityRole="alert"
+      accessibilityLiveRegion={toast.tone === 'err' ? 'assertive' : 'polite'}
       style={{
         position: 'absolute', left: 16, right: 16, bottom: 22,
         backgroundColor: bg, borderRadius: 10, padding: 13,

@@ -162,6 +162,16 @@ const weakPin = await call('/auth/change-pin', {
 });
 log(weakPin.status === 422, 'weak PIN refused', weakPin.data?.error);
 
+// A mistyped current PIN is a wrong field, not a lost session: 422, said
+// against the field, and the officer stays signed in.
+const notTheirs = created.data.credentials.pin === '8642' ? '8643' : '8642';
+const wrongCurrent = await call('/auth/change-pin', {
+  token: newLogin.data.token, method: 'POST',
+  body: { currentPin: notTheirs, newPin: '7391', confirmPin: '7391' },
+});
+log(wrongCurrent.status === 422 && wrongCurrent.data?.details?.[0]?.field === 'currentPin', 'a wrong current PIN is refused against its field', `${wrongCurrent.status}`);
+log((await call('/auth/me', { token: newLogin.data.token })).status === 200, 'and does not end the session');
+
 const goodPin = await call('/auth/change-pin', {
   token: newLogin.data.token, method: 'POST',
   body: { currentPin: created.data.credentials.pin, newPin: '7391', confirmPin: '7391' },
