@@ -236,6 +236,38 @@ for (const u of STAFF) {
   await context.close();
 }
 
+/* ------------------------------------------- a mistyped current PIN --- */
+
+{
+  console.log('\n--- Officer mistypes their current PIN (1022) ---');
+  const { context, page, problems } = await watchedPage({ width: 390, height: 844 });
+  const demo = await page.request.get(WEB + '/api/health').then((r) => r.json()).then((d) => Boolean(d.demo), () => false);
+  const own = String(((1022 * 7919) % 9000) + 1000);
+  await staffSignIn(page, '1022', own);
+  await page.goto(WEB + '/change-pin');
+  await settle(page);
+  if (demo) {
+    log(/Not on the demo site/.test(await page.textContent('body')) && (await page.locator('button:has-text("Save PIN")').isDisabled()),
+      'on the demo site the PIN page says PINs stay as published');
+  } else {
+    // The server used to answer this with a 401, which the app takes for a
+    // lost session: the officer was signed out for a typing slip.
+    const pins = page.locator('form input[type="password"]');
+    await pins.nth(0).fill(own === '9182' ? '9183' : '9182');
+    await pins.nth(1).fill('5826');
+    await pins.nth(2).fill('5826');
+    await page.click('button:has-text("Save PIN")');
+    await settle(page);
+    const body = await page.textContent('body');
+    log(/Your current PIN is incorrect/.test(body) && /That is not your current PIN/.test(body),
+      'a mistyped current PIN is refused, saying so beside the field');
+    log(new URL(page.url()).pathname === '/change-pin' && (await page.locator('#employeeCode').count()) === 0,
+      'and the officer is still signed in, on the same page', new URL(page.url()).pathname);
+  }
+  problems.splice(0);
+  await context.close();
+}
+
 /* ----------------------- an officer signing in on a tab left at /admin --- */
 
 {
