@@ -36,6 +36,12 @@ const geoSchema = z.object({
   accuracy: z.number().nonnegative().nullable().optional(),
 });
 
+/** How often check-ins come at a post: its own interval or the company's. */
+async function checkInsAt(post) {
+  const every = await checkInMinutesFor(post);
+  return { every_min: every, label: checkInLabel(every) };
+}
+
 /** How often this officer checks in on this shift, and how the last one went. */
 async function checkInPlan(entry, post) {
   const every = await checkInMinutesFor(post);
@@ -185,7 +191,8 @@ timeclockRouter.get(
             minutes_on_post: minutesOnPost,
           }
         : null,
-      shift: shift ? isoFields(shift, ['starts_at', 'ends_at']) : null,
+      // Whether the post asks for check-ins, so the officer knows before clocking in.
+      shift: shift ? { ...isoFields(shift, ['starts_at', 'ends_at']), check_ins: await checkInsAt(shift) } : null,
       nextShift: nextShift
         ? {
             ...isoFields(withConfirmation(nextShift), ['starts_at', 'ends_at']),

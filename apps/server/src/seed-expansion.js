@@ -77,8 +77,9 @@ const SITES = [
         ],
       },
       {
+        // Behind the desk all shift, indoors: no check-ins (interval 0).
         key: 'hvLobby', name: 'Main Lobby Visitor Desk', code: 'HV-03', dx: -20, dy: 25,
-        roam: 100, interval: 90, bill: 2800, armed: false,
+        roam: 100, interval: 0, bill: 2800, armed: false,
         instructions: [
           'Issue visitor badges against photo ID. Maternity ward visitors need a band from L&D.',
           'Deliveries go to the loading dock, never through the lobby.',
@@ -154,8 +155,9 @@ const SITES = [
     contact: ['Dr. Anil Rao', '(352) 555-0133', 'arao@ssuresearch.org'],
     posts: [
       {
+        // Inside the lab building's front door all shift: no check-ins.
         key: 'rpLab', name: 'Lab Building Access Control', code: 'RP-01', dx: 30, dy: 50,
-        roam: 120, interval: 60, bill: 2850, armed: false,
+        roam: 120, interval: 0, bill: 2850, armed: false,
         instructions: [
           'Badge access only. Tailgating into the BSL-2 wing is reported every time, whoever it is.',
           'Hazmat deliveries are signed for by EHS, never by security.',
@@ -756,8 +758,9 @@ export async function seedExpansion(ctx) {
       breakRows.push([entryId, w.user.id, 'meal', false, toSql(bStart), toSql(new Date(bStart.getTime() + 30 * MINUTE)), 30, bLat, bLng]);
     }
 
-    // Status check-ins at the post's cadence: nearly always answered.
-    if (clockIn > new Date(now.getTime() - 15 * 86400000)) {
+    // Status check-ins at the post's cadence: nearly always answered. None
+    // at a post with them off, where the officer stays inside.
+    if (post.interval && clockIn > new Date(now.getTime() - 15 * 86400000)) {
       for (let due = new Date(clockIn.getTime() + post.interval * MINUTE); due < clockOut; due = new Date(due.getTime() + post.interval * MINUTE)) {
         const roll = (k * 13 + due.getHours() * 7) % 97;
         if (roll === 3) {
@@ -882,18 +885,20 @@ export async function seedExpansion(ctx) {
     }
 
     // Check-ins answered up to now, one missed for the officer who went
-    // quiet, and the next one queued.
-    let due = new Date(clockIn.getTime() + post.interval * MINUTE);
-    for (; due.getTime() + RULES.checkInWindowMinutes * MINUTE < now.getTime(); due = new Date(due.getTime() + post.interval * MINUTE)) {
-      if (scenario === 'gps_stale' && due.getTime() > now.getTime() - 38 * MINUTE) {
-        missedChecks.push({ entryId, userId: l.user.id, due });
-        continue;
+    // quiet, and the next one queued; none at a post with them off.
+    if (post.interval) {
+      let due = new Date(clockIn.getTime() + post.interval * MINUTE);
+      for (; due.getTime() + RULES.checkInWindowMinutes * MINUTE < now.getTime(); due = new Date(due.getTime() + post.interval * MINUTE)) {
+        if (scenario === 'gps_stale' && due.getTime() > now.getTime() - 38 * MINUTE) {
+          missedChecks.push({ entryId, userId: l.user.id, due });
+          continue;
+        }
+        const [cLat, cLng] = positionAt(post, (due - clockIn) / MINUTE, i + 40);
+        checkRows.push([entryId, l.user.id, toSql(due), RULES.checkInWindowMinutes,
+          toSql(new Date(due.getTime() + 2 * MINUTE)), 'ok', cLat, cLng]);
       }
-      const [cLat, cLng] = positionAt(post, (due - clockIn) / MINUTE, i + 40);
-      checkRows.push([entryId, l.user.id, toSql(due), RULES.checkInWindowMinutes,
-        toSql(new Date(due.getTime() + 2 * MINUTE)), 'ok', cLat, cLng]);
+      checkRows.push([entryId, l.user.id, toSql(due), RULES.checkInWindowMinutes, null, 'pending', null, null]);
     }
-    checkRows.push([entryId, l.user.id, toSql(due), RULES.checkInWindowMinutes, null, 'pending', null, null]);
 
     if (scenario === 'on_break') {
       const [bLat, bLng] = positionAt(post, 0, i + 41);

@@ -97,6 +97,10 @@ test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () =
   await seeText(post.name);
   await seeText(/^GPS ready/);
   await seeText(/^Inside the geofence - 1,4[45]0 ft from the post\.$/);
+  // Before clocking in, the post card says this post asks for check-ins, and how often.
+  const ahead = (await call('/timeclock/status', { token: officer.token })).data.shift;
+  expect(ahead.check_ins.every_min).toBe(IOS ? 60 : 90);
+  await seeText(IOS ? 'Every hour, from clock-in to clock-out' : 'Every 1 h 30 min, from clock-in to clock-out');
   expectAccessible('Home, off duty');
 
   // Slide to clock in from there: on post, with no reason asked.

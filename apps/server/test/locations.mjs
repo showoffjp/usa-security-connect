@@ -126,7 +126,8 @@ log(settings.status === 200 && settings.data.everyMin === 60 && settings.data.la
 log((await call('/admin/settings/check-ins', { token: supervisor, method: 'PUT', body: { everyMin: 30 } })).status === 403, 'only an administrator changes it');
 log((await call('/admin/settings/check-ins', { token: admin, method: 'PUT', body: { everyMin: 7 } })).status === 422, 'to one of the listed intervals');
 const set30 = await call('/admin/settings/check-ins', { token: admin, method: 'PUT', body: { everyMin: 30 } });
-log(set30.status === 200 && set30.data.everyMin === 30 && set30.data.label === 'Every 30 min', 'an administrator sets every 30 minutes');
+log(set30.status === 200 && set30.data.everyMin === 30 && set30.data.label === 'Every 30 min' && set30.data.applied?.checkingIn >= 0,
+  'an administrator sets every 30 minutes, which reaches the officers on shift at once', JSON.stringify(set30.data?.applied));
 
 section('checking in between clock-in and clock-out');
 const lobby = posts.find((p) => p.post_code === 'CP-01');
@@ -179,13 +180,34 @@ const flagsAfter = (await call(`/admin/flags?type=check_in_away&userId=${userId}
 log(flagsAfter.length === 1, 'so there is still only the one flag');
 
 section('a post with check-ins off');
-log((await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { checkInIntervalMin: 0 } })).status === 200, 'an administrator turns check-ins off at the post');
+const offPatch = await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { checkInIntervalMin: 0 } });
+log(offPatch.status === 200 && offPatch.data.checkIns?.from === 30 && offPatch.data.checkIns.to === 0 && offPatch.data.checkIns.withdrawn >= 1,
+  'an administrator turns check-ins off at the post, for an officer who stays inside', JSON.stringify(offPatch.data?.checkIns));
 const fourth = roughFix.data.next;
 const withdrawn = await call('/timeclock/check-in', { token: officer, method: 'POST', body: { checkId: fourth.id, latitude: lobby.latitude, longitude: lobby.longitude, accuracy: 5 } });
 log(withdrawn.status === 409, 'the one that was waiting is withdrawn, so it can be neither answered nor missed');
 const offNow = await call('/timeclock/check-in', { token: officer });
 log(offNow.data?.checkIn === null && offNow.data?.checkIns?.every_min === 0 && offNow.data.checkIns.label === 'Off', 'and no more are queued');
-await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { checkInIntervalMin: null } });
+
+section('check-ins turned back on part way through the shift');
+const missedFlags = async () => ((await call(`/admin/flags?type=missed_check_in&userId=${userId}`, { token: supervisor })).data?.flags || []).length;
+const missedBefore = await missedFlags();
+const onPatch = await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { checkInIntervalMin: 60 } });
+log(onPatch.status === 200 && onPatch.data.checkIns?.to === 60 && onPatch.data.checkIns.queued >= 1 && onPatch.data.checkIns.queued === onPatch.data.checkIns.checkingIn,
+  'turned on hourly, every officer already on shift there gets a check-in queued at once', JSON.stringify(onPatch.data?.checkIns));
+const onNow = await call('/timeclock/check-in', { token: officer });
+const asked = (new Date(onNow.data.checkIn?.due_at) - new Date(third.due_at)) / 60000;
+log(onNow.data.checkIns?.every_min === 60 && onNow.data.checkIns.label === 'Every hour' && asked === 60 && new Date(onNow.data.checkIn.due_at) > Date.now(),
+  'an hour after the last one they were asked for, never one already past', `${asked} min`);
+await call('/admin/dashboard', { token: supervisor }); // runs the sweep
+log((await missedFlags()) === missedBefore, 'and no missed check-in is held against them for the time they were off');
+const unchanged = await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { name: lobby.name } });
+log(unchanged.data.checkIns?.queued === undefined && unchanged.data.checkIns?.from === 60, 'saving the post with the interval unchanged touches no check-ins');
+const back = await call(`/admin/posts/${lobby.id}`, { token: admin, method: 'PATCH', body: { checkInIntervalMin: null } });
+log(back.data.checkIns?.to === 30 && back.data.checkIns.moved >= 1, 'back to the company setting of 30 minutes, the one waiting is brought forward', JSON.stringify(back.data?.checkIns));
+const sooner = await call('/timeclock/check-in', { token: officer });
+const inMin = (new Date(sooner.data.checkIn?.due_at) - Date.now()) / 60000;
+log(sooner.data.checkIns?.every_min === 30 && inMin > 28 && inMin <= 30.1, 'to 30 minutes from now', `${inMin.toFixed(1)} min`);
 // Indoors, 300 ft from the desk with a fix good only to 700 ft: wherever in
 // that circle they really are, it is inside the 1,500 ft fence.
 const [inLat, inLng] = north(lobby.latitude, lobby.longitude, 300 * FT);
