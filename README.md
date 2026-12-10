@@ -101,7 +101,7 @@ Three short walk-throughs. Each starts on the live demo's sign-in screen.
 13. Open **Late & no-shows**: who has not clocked in for a shift that has started, live, an officer who has said they are running late, and a shift called off sick that needs cover. Under **Text alerts**, add your mobile number and confirm it with the code (on the demo it is shown on screen) to be texted the next late start or no-show. The officer who called off has two more call-offs in the last fortnight: the alerts bell has them over the attendance points limit, and their record offers **Record a step** to coach them, which clears it.
 14. On that board, **Find cover** for the called-off shift: it is already out to four officers as an offer, one of whom said no. Tick another suggestion, or **Ask the top 3**, to ask more.
 15. Open **Sites & posts**: every pin passes the **Location check**, and **Status check-ins** are hourly. Open a post and see **Set from where I'm standing**.
-16. Open the **Punch log** from five days ago: a clock-in the phone put several hundred metres from its post was corrected by Renata Diaz, who saw the officer there (look for **Corrected**). **Correct** opens it, with where the phone said and why it was moved. Under **Flags**, an officer checked in from 417 m away: **Correct location** puts it at the post, or wherever you type, and closes the flag.
+16. Open the **Punch log** from five days ago: a clock-in the phone put well outside its post's 1,500 ft fence was corrected by Renata Diaz, who saw the officer there (look for **Corrected**). **Correct** opens it, with where the phone said and why it was moved. Under **Flags**, an officer checked in from about 2,000 ft away, past the fence: **Correct location** puts it at the post, or wherever you type, and closes the flag.
 
 **The client's view** (`riverfront-portal-01`)
 
@@ -270,7 +270,7 @@ Build rosters, answer requests, keep licences current.
     <td width="50%" valign="top"><a href="docs/screenshots/scorecards.jpg"><img src="docs/screenshots/scorecards.jpg" alt="Officer scorecards"></a><br><b>Scorecards</b><br>Every officer ranked out of 100 on punctuality, attendance, check-ins and flags.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="docs/screenshots/location-check.jpg"><img src="docs/screenshots/location-check.jpg" alt="The location check listing a post pin 924 m from its address"></a><br><b>Location check</b><br>Every pin against its street address. A post pin dragged 924 m (3,032 ft) off is listed as wrong; <b>Use the address</b> puts it back on the building.</td>
+    <td width="50%" valign="top"><a href="docs/screenshots/location-check.jpg"><img src="docs/screenshots/location-check.jpg" alt="The location check listing a post pin 3,030 ft from its address"></a><br><b>Location check</b><br>Every pin against its street address. A post pin dragged 3,030 ft off is listed as wrong; <b>Use the address</b> puts it back on the building.</td>
     <td width="50%" valign="top"><a href="docs/screenshots/post-location.jpg"><img src="docs/screenshots/post-location.jpg" alt="A post's pin and geofence on the map, with Set from where I'm standing"></a><br><b>A post's pin</b><br>Search the address, drag the pin, or stand at the post and set it from the phone, taken only with a fix good to 25 m (about 80 ft).</td>
   </tr>
   <tr>
@@ -642,16 +642,21 @@ EXPO_PUBLIC_API_URL=http://192.168.1.50:4000/api npm run mobile
 ### Officer (web + mobile)
 
 - **Clock in / out** behind a deliberate slide gesture, with GPS verification against
-  the post's geofence. Too far away and the officer must give a reason, which is
-  attached to the record and raised with a supervisor.
+  the post's geofence: **1,500 ft** from the post unless an administrator sets the post
+  otherwise, so an officer clocking in anywhere within 1,500 ft is on post. The same
+  fence judges clock-outs, check-ins and walk-offs. Too far away and the officer must
+  give a reason, which is attached to the record and raised with a supervisor.
 - **An accurate fix** — every location the apps send (clock-in, clock-out, check-ins,
   location sharing) is the best the device gives in a few seconds, not its first rough
   network guess: it waits for a fix good to 15 m, up to ten seconds, and a fix taken
-  when the screen opened is only reused within the minute. A fix too rough to judge
-  (worse than 100 m) is marked *unverified* rather than held against the officer.
+  when the screen opened is only reused within the minute. A rough fix (worse than
+  100 m, about 330 ft, as phones often give indoors) still counts as on post when its
+  whole circle of error is inside the fence; one that could be either side is marked
+  *unverified* rather than held against the officer. Every distance is shown in feet
+  (miles past one).
 - **Where you are vs where you should be** — the home screen watches the device's
-  position and compares it with the assigned post: "Inside the geofence, 12 m from the
-  post", or "340 m from your post - head NE", with a map, the line back, and
+  position and compares it with the assigned post: "Inside the geofence - 40 ft from
+  the post", or "2,100 ft from your post, head NE", with a map, the line back, and
   directions. While clocked in the position is shared with dispatch about once a
   minute; off the clock it is compared with the next post **on the device only** and
   nothing is sent. Walking out of the geofence mid-shift raises one flag on the way out.
@@ -1187,7 +1192,8 @@ and a supervisor can only read is noted where it matters.
   A client's thanks goes to the alerts inbox for a week; an administrator can remove
   one that should not have been sent, on the audit log.
 - **Sites & posts** — set each site's and post's location **on a map**, with the
-  geofence drawn to scale: search the street address (each answer says whether it found
+  geofence drawn to scale and set in feet (1,500 ft unless changed, from 100 ft to
+  16,000 ft): search the street address (each answer says whether it found
   the building or only the street), drop or drag the pin, or, most accurate of all,
   stand at the post and tap **Set from where I'm standing**, which is only taken with
   a fix good to 25 m (about 80 ft). Sites can be edited as well as added. Post orders and
@@ -2035,22 +2041,25 @@ The suites, in the order they run:
   looked up cannot be judged, and only administrators edit sites. Check-ins: hourly by
   default; only an administrator changes the company interval, to a listed one; at 30
   minutes an officer clocked in at a post following it has their first due 30 minutes
-  later and sees the plan on their home screen. One answered 450 m away counts, says how
-  far, raises one flag and shows in the punch log; the next is queued 30 minutes on; one
-  answered at the desk is inside; one with a 400 m fix is unverified and not held
-  against them; a post switched to no check-ins withdraws the one waiting and queues no
-  more.
+  later and sees the plan on their home screen. The 1,500 ft fence as a rule: 1,500 ft
+  is in, 1,510 ft out, a rough fix wholly inside counts, distances read in feet. A
+  clock-in from 1,530 ft is refused in feet ("limit 1,500 ft") and one from 1,490 ft is
+  on post. One answered 2,000 ft away counts, says how far, raises one flag and shows in
+  the punch log; the next is queued 30 minutes on; one answered from 1,450 ft is inside;
+  one with a 1,300 ft fix is unverified and not held against them; a clock-out indoors
+  on a rough fix wholly inside the fence is on post; a post switched to no check-ins
+  withdraws the one waiting and queues no more.
 - **`test/punch-locations.mjs`** — correcting where a punch was made. The demo's
   corrected clock-in shows in the punch log with who, why and the phone's own reading,
   and its flag closed. Officers and clients cannot see or make corrections, and a break
-  has no location to correct. A clock-in the phone put 700 m away: the officer cannot
+  has no location to correct. A clock-in the phone put 2,300 ft away: the officer cannot
   correct it, a reason and a place are required, latitude and longitude swapped (8,000
   miles) or a place 200 miles off are refused; put at the post it is inside and its flag
   closes with the reason; nothing changes when it is already there; an administrator's
-  exact coordinates 450 m out reopen the flag with the corrected distance; both
-  corrections are kept in order and the phone's reading is never lost. A check-in 700 m
+  exact coordinates 1,800 ft out reopen the flag with the corrected distance; both
+  corrections are kept in order and the phone's reading is never lost. A check-in 2,300 ft
   away is put at the post and its flag closes; one not answered yet cannot be corrected.
-  A clock-out 380 m away has its distance in the punch log and is corrected with no flag
+  A clock-out 1,700 ft away has its distance in the punch log and is corrected with no flag
   of its own; a shift still running has no clock-out to correct. A supervisor cannot
   correct their own clock-in, and an administrator can.
 - **`test/check-in-rules.mjs`** (on a throwaway database, before the API starts) — a
@@ -2138,11 +2147,12 @@ The suites, in the order they run:
     of them says **Yes, I can** on their phone and has the shift, and the alerts bell
     tells the supervisors who took it;
   - an administrator finds every pin accurate under **Location check**, sees a post pin
-    dragged 900 m listed as wrong and puts it back with **Use the address**, and sets
-    check-ins every 30 minutes; an officer clocked in sees when the next check-in is,
+    dragged 900 m listed as wrong and puts it back with **Use the address**, sets
+    check-ins every 30 minutes, sees a post's fence as 1,500 ft in the table, the post
+    dialog and its map, and sets it to 1,200 ft (kept as 366 m); an officer clocked in sees when the next check-in is,
     the **Check in** button appears by itself five minutes before it is due (the page's
     clock run forward), and checking in says it was at the post and lands in the punch log;
-  - a supervisor corrects where an officer's phone put three punches: a clock-in 620 m
+  - a supervisor corrects where an officer's phone put three punches: a clock-in 2,100 ft
     away put **At the post**, which closes its flag and shows as corrected, by whom and
     why; a clock-out at coordinates typed in (and a typo refused); and a check-in from
     its flag on the Flags page, which closes the flag;
@@ -2213,8 +2223,9 @@ from disk as the phone does. The clock is the test's, so an hour on post takes a
 
 - **`officer.test.jsx`** — a shift from sign-in to clock-out: a wrong PIN refused, the
   slide to clock in (operated as VoiceOver and TalkBack do), the check-in button
-  appearing by itself five minutes before one is due, a check-in at the post and one
-  450 m away (told to the officer and flagged), every tab, and clock-out through the
+  appearing by itself five minutes before one is due, a clock-in from 1,450 ft (inside
+  the 1,500 ft fence, so on post), a check-in at the post and one 2,000 ft away (told
+  to the officer in feet and flagged), every tab, and clock-out through the
   wrap-up.
 - **`on-post.test.jsx`** — an incident report refused until it says what happened, then
   filed with a category, a police report number and a photo; the post log (a name on the

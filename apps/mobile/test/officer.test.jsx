@@ -77,6 +77,9 @@ async function slide(label) {
 }
 
 test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () => {
+  // The officer is 1,450 ft up the road from the post, inside its 1,500 ft fence.
+  global.__setPosition({ ...north(post.latitude, post.longitude, 1450 * FT), accuracy: 8 });
+
   // Signing in: a wrong PIN is refused on the PIN pad, then the right one goes home.
   await open();
   expectAccessible('Sign-in');
@@ -93,10 +96,10 @@ test(`${Platform.OS}: an officer's shift, from sign-in to clock-out`, async () =
   await seeText('Your next post');
   await seeText(post.name);
   await seeText(/^GPS ready/);
+  await seeText(/^Inside the geofence - 1,4[45]0 ft from the post\.$/);
   expectAccessible('Home, off duty');
 
-  // Slide to clock in from 1,450 ft up the road: inside the 1,500 ft fence.
-  global.__setPosition({ ...north(post.latitude, post.longitude, 1450 * FT), accuracy: 8 });
+  // Slide to clock in from there: on post, with no reason asked.
   await slide('Slide to clock in');
   await seeText('Clocked in. Have a safe shift.');
   await seeText('Current post');
