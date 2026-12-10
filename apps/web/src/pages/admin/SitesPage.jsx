@@ -315,7 +315,7 @@ function PostDialog({ post, sites, onClose, onSaved }) {
   // A fence left as it was keeps its exact metres; feet are rounded to 10.
   const fenceUnchanged = post && form.geofenceFeet === String(metresToFeet(post.geofence_radius_m ?? RULES.defaultGeofenceRadiusM));
   const fenceFeet = Number(form.geofenceFeet);
-  const fenceValid = Number.isFinite(fenceFeet) && fenceFeet >= FENCE_FEET.min && fenceFeet <= FENCE_FEET.max;
+  const fenceValid = fenceUnchanged || (Number.isFinite(fenceFeet) && fenceFeet >= FENCE_FEET.min && fenceFeet <= FENCE_FEET.max);
   const fenceMetres = fenceUnchanged ? post.geofence_radius_m ?? RULES.defaultGeofenceRadiusM : feetToFenceMetres(fenceFeet);
 
   const save = async () => {
