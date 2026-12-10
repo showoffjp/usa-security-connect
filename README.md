@@ -38,7 +38,7 @@ produces their timesheet, the client's coverage report and the invoice line.
 - [What it does, in detail](#what-it-does-in-detail): the officer app, the admin console and the client portal
 - [How it is built](#how-it-is-built): layout, stack and time zones
 - [Brand](#brand) · [Configuration](#configuration) · [Before going live](#before-going-live)
-- [Tests](#tests): the API suites and the browser suites
+- [Tests](#tests): the API suites, the browser suites and the phone app suites
 - [Documentation](#documentation)
 
 ---
@@ -625,6 +625,7 @@ property, and neither sees a pay rate.
 ```bash
 npm run mobile            # Expo dev server; press a for Android, i for iOS
 npm run mobile:check      # bundles the app without a device, to catch errors
+npm run test:phones --workspace @usc/mobile   # its screens as an iPhone and an Android phone
 ```
 
 The Android emulator reaches your machine on `10.0.2.2`, which is the default in
@@ -1660,8 +1661,8 @@ PORT=4300 USC_DATA_DIR=/tmp/usc-ny TZ=America/New_York npm run verify --workspac
 
 The order matters and the script enforces it: PGlite is single-writer, so seeding while
 the server is running corrupts the data directory. CI runs the same command twice, in
-UTC and in New York time (see [Time zones](#time-zones)), alongside the web build and
-the mobile bundle for Android and iOS.
+UTC and in New York time (see [Time zones](#time-zones)), alongside the web build, the
+mobile bundle for Android and iOS, and the [phone app suites](#phone-app-suites).
 
 The suites, in the order they run:
 
@@ -2180,6 +2181,52 @@ a fresh `npm run seed`). They take a few settings:
 `node apps/web/tools/capture-roles.mjs [dir]` screenshots what each kind of account
 gets, side by side: a quick way to see whether a change has leaked a control into a tier
 that should not have it.
+
+### Phone app suites
+
+The officer app's real screens, rendered as on an iPhone and as on an Android phone
+(jest-expo's iOS and Android presets: each platform's own components and `Platform.OS`),
+driven the way an officer and a supervisor use them, against a real API. One command
+seeds a throwaway database, starts the API on it, runs both phones side by side and
+stops it:
+
+```bash
+npm run test:phones --workspace @usc/mobile                  # both phones, 18 tests
+npm run test:phones --workspace @usc/mobile -- --selectProjects Android
+npm test --workspace @usc/mobile                              # against an API already on :4000
+```
+
+Only what has no stand-in off a phone is replaced: GPS (the tests move the phone), the
+keystore, notifications, the camera roll and NFC. Everything else is the app's own code:
+screens, navigation, the sign-in gate, the API client, and multipart photo uploads read
+from disk as the phone does. The clock is the test's, so an hour on post takes a second.
+
+- **`officer.test.jsx`** — a shift from sign-in to clock-out: a wrong PIN refused, the
+  slide to clock in (operated as VoiceOver and TalkBack do), the check-in button
+  appearing by itself five minutes before one is due, a check-in at the post and one
+  450 m away (told to the officer and flagged), every tab, and clock-out through the
+  wrap-up.
+- **`on-post.test.jsx`** — an incident report refused until it says what happened, then
+  filed with a category, a police report number and a photo; the post log (a name on the
+  company watchlist stopped and let in only with a reason, a contractor in and out, an
+  internal entry); a tour with tasks ticked, a wrong tag refused, the right one typed, a
+  checkpoint skipped and the rest marked by hand; a supervisor's message answered.
+- **`account.test.jsx`** — changing a PIN with every mistake caught first, a wrong current
+  PIN refused without signing the officer out, the old PIN refused after; a temporary PIN
+  from the office replaced before anything else opens; a supervisor logging a post visit
+  and opening Late & no-shows, which officers do not get.
+
+Every screen the tests reach is also audited for what a screen reader would stumble on:
+a control with no role or no name, a text field or switch with no name. Their first run
+found the change-PIN screen unreachable from Account (the sign-in gate sent it home),
+signing out crashing the home screen, a mistyped current PIN signing the officer out,
+"Mark visited" on a tour recorded as an NFC scan, and about thirty controls VoiceOver and
+TalkBack could not name, the slide to clock in among them. All are fixed. CI runs the
+suite on every push.
+
+These run the app's code, not a device: they do not prove how it looks on a particular
+phone or that it builds for the stores. For that, open it in Expo Go or a development
+build ([apps/mobile/BUILDING.md](apps/mobile/BUILDING.md)).
 
 ---
 
