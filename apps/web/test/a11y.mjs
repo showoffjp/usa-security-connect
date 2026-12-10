@@ -367,9 +367,17 @@ await page.keyboard.press('Escape');
 await page.goto(`${WEB}/admin/punches`, { waitUntil: 'networkidle' });
 {
   const d = new Date(Date.now() - 5 * 86400000);
-  await page.fill('#p-from', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/admin/punches?') && r.url().includes(`from=${day}`)),
+    page.fill('#p-from', day),
+  ]);
+  await page.waitForTimeout(300);
 }
 const corrected = page.locator('tr', { has: page.locator('.chip:text-is("Corrected")') }).first();
+// The first 150 rows are shown; how far down the demo's correction sits depends
+// on the time of day the demo was seeded, so show the rest when it is not there.
+if (!(await corrected.count()) && (await page.locator('button:text-is("Show all")').count())) await page.click('button:text-is("Show all")');
 await corrected.waitFor({ timeout: 15000 });
 await audit(page, 'Punch log: a corrected clock-in', null);
 await corrected.locator('button:has-text("Correct")').click();
