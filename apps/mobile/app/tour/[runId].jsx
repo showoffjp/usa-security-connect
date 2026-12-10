@@ -54,12 +54,13 @@ export default function TourRunScreen() {
     }
   };
 
-  const scan = async (checkpoint, tagId) => {
+  /** Record a checkpoint: read off an NFC tag, typed from the printed tag, or by hand. */
+  const scan = async (checkpoint, tagId, method = tagId ? 'qr' : 'manual') => {
     setBusy(true);
     try {
       const fix = await getPosition({ timeout: 7000 });
       const res = await api.post(`/tours/runs/${runId}/checkpoints/${checkpoint.checkpoint_id}/scan`, {
-        method: tagId ? 'nfc' : 'manual',
+        method,
         tagId: tagId || undefined,
         latitude: fix.ok ? fix.latitude : null,
         longitude: fix.ok ? fix.longitude : null,
@@ -80,7 +81,7 @@ export default function TourRunScreen() {
     try {
       const result = await scanTag();
       if (result.ok) {
-        await scan(checkpoint, result.tagId);
+        await scan(checkpoint, result.tagId, 'nfc');
         return;
       }
       const messages = {
@@ -309,9 +310,9 @@ export default function TourRunScreen() {
               </View>
             )}
 
-            {sheet.status === 'pending' && !!sheet.nfc_tag_id && (
+            {sheet.status === 'pending' && (
               <View style={{ gap: 12 }}>
-                {nfcReady ? (
+                {!sheet.has_nfc_tag ? null : nfcReady ? (
                   <View style={{ gap: 8 }}>
                     <Button
                       title={scanning ? 'Hold phone to the tag...' : 'Scan checkpoint tag'}
@@ -325,22 +326,27 @@ export default function TourRunScreen() {
                   </View>
                 ) : (
                   <Banner tone="info" title="NFC not available on this build">
-                    Type the ID printed on the tag, or mark the checkpoint visited. The server checks
-                    the ID either way.
+                    Type the code printed on the tag, or mark the checkpoint visited. The server checks
+                    the code either way.
                   </Banner>
                 )}
 
                 <Field
-                  label={nfcReady ? 'Or type the tag ID' : 'Tag ID'}
-                  hint={`This checkpoint's tag: ${sheet.nfc_tag_id}`}
+                  label={sheet.has_nfc_tag && nfcReady ? 'Or type the code on the tag' : 'Code printed on the tag'}
+                  hint={
+                    sheet.demo_tag_code
+                      ? `Demo site, where no tags are on the walls: this checkpoint's is ${sheet.demo_tag_code}.`
+                      : 'Under the QR code on the checkpoint tag.'
+                  }
                 >
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Input
                       value={manualTag}
                       onChangeText={setManualTag}
-                      placeholder="USC-NFC-..."
+                      placeholder="USC-..."
                       style={S.grow}
                       autoCapitalize="characters"
+                      autoCorrect={false}
                     />
                     <Button
                       title="Verify"

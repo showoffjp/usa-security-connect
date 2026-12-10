@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { db, audit } from '../lib/db.js';
+import { db, audit, demoInstance } from '../lib/db.js';
 import { HttpError, wrap, parse, isoFields, idParam, limitParam } from '../lib/http.js';
 import { requireAuth } from '../lib/auth.js';
 import { toSql } from '../services/compliance.js';
@@ -90,8 +90,15 @@ async function runDetail(runId, userId) {
   return {
     run: isoFields(run, ['started_at', 'completed_at']),
     progress: { done, total: checkpoints.length },
-    checkpoints: checkpoints.map((c) => ({
+    checkpoints: checkpoints.map(({ nfc_tag_id: nfc, qr_code: qr, ...c }) => ({
       ...isoFields(c, ['scanned_at']),
+      // The officer is never told a tag's code: a scan proves they were at the
+      // tag only if the code came off the tag. They learn whether there is an
+      // NFC tag to tap; every checkpoint has a printed one.
+      has_nfc_tag: Boolean((nfc || '').trim()),
+      // The demo has no tags on any wall, so there the code is offered, marked
+      // as the demo's, so a visitor can still try a scan.
+      ...(demoInstance ? { demo_tag_code: tagCode({ id: c.checkpoint_id, nfc_tag_id: nfc, qr_code: qr }) } : {}),
       tasks: tasks
         .filter((t) => t.tour_run_checkpoint_id === c.id)
         .map((t) => isoFields(t, ['completed_at'])),
@@ -164,9 +171,12 @@ toursRouter.get(
 /** The code printed on a checkpoint's QR tag when it has no tag ID of its own. */
 export const checkpointCode = (id) => `USC-CP-${id}`;
 
+/** What the printed tag carries: its QR code, else its NFC ID, else its own code. */
+const tagCode = (cp) => ((cp.qr_code || '').trim() || (cp.nfc_tag_id || '').trim() || checkpointCode(cp.id));
+
 const scanSchema = z.object({
   method: z.enum(['nfc', 'qr', 'manual', 'gps']).default('manual'),
-  tagId: z.string().max(200).optional(),
+  tagId: z.string().trim().max(200).optional(),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
 });
@@ -184,21 +194,33 @@ toursRouter.post(
       .get(run.id, req.params.checkpointId));
     if (!trc) throw new HttpError(404, 'Checkpoint is not part of this tour.');
 
-    // When the officer taps a physical tag, confirm it is the right one.
+    // A tag scan is only as good as the tag: one recorded as NFC or QR has to
+    // carry the code it read, and that code has to be this checkpoint's.
+    if ((body.method === 'nfc' || body.method === 'qr') && !body.tagId) {
+      throw new HttpError(422, 'A scan has to include the tag it read. Mark the checkpoint visited instead.', [
+        { field: 'tagId', message: 'Scan or type the tag.' },
+      ]);
+    }
     if (body.tagId) {
       const cp = (await db.prepare(`SELECT * FROM checkpoints WHERE id = ?`).get(req.params.checkpointId));
-      // A checkpoint may carry an NFC tag, a QR sticker, or both; the printed
-      // tag falls back to the checkpoint's own code when neither is set.
+      // A checkpoint may carry an NFC tag, a QR sticker, or both, and every one
+      // has its own printed code, which is what its tag carries when neither is set.
       const accepted = [cp.nfc_tag_id, cp.qr_code, checkpointCode(cp.id)]
         .map((v) => String(v || '').trim().toLowerCase())
         .filter(Boolean);
-      const configured = Boolean((cp.nfc_tag_id || '').trim() || (cp.qr_code || '').trim());
-      const given = body.tagId.trim().toLowerCase();
-      if (configured && !accepted.includes(given)) {
-        throw new HttpError(409, `That tag belongs to a different checkpoint.`);
-      }
-      if (!configured && given.startsWith('usc-cp-') && given !== checkpointCode(cp.id).toLowerCase()) {
-        throw new HttpError(409, `That tag belongs to a different checkpoint.`);
+      const given = body.tagId.toLowerCase();
+      if (!accepted.includes(given)) {
+        // Say which mistake it was: another checkpoint's tag, or a code that is nobody's.
+        const printed = /^usc-cp-(\d+)$/.exec(given);
+        const elsewhere = printed
+          ? await db.prepare(`SELECT id FROM checkpoints WHERE id = ?`).get(Number(printed[1]))
+          : await db
+              .prepare(`SELECT id FROM checkpoints WHERE LOWER(TRIM(nfc_tag_id)) = ? OR LOWER(TRIM(qr_code)) = ? LIMIT 1`)
+              .get(given, given);
+        throw new HttpError(
+          409,
+          elsewhere ? 'That tag belongs to a different checkpoint.' : 'That code is not on any checkpoint. Check it against the tag and try again.'
+        );
       }
     }
 

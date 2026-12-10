@@ -173,6 +173,13 @@ test(`${Platform.OS}: a tour - tasks, a wrong tag, a typed tag, a skip`, async (
   const run = (await call(`/tours/runs/${runId}`, { token: officer.token })).data;
   const [first, second, ...rest] = run.checkpoints;
   expect(rest.length).toBeGreaterThan(0);
+  // The officer is never sent a tag's code; the tag sheet a supervisor prints has them.
+  for (const c of run.checkpoints) expect(c).not.toHaveProperty('nfc_tag_id');
+  const sheetOf = (await call(`/admin/tours/${run.run.tour_id}`, { token: admin })).data.checkpoints;
+  const printedCode = (c) => {
+    const t = sheetOf.find((x) => x.id === c.checkpoint_id);
+    return (t.qr_code || t.nfc_tag_id || `USC-CP-${t.id}`).trim();
+  };
 
   /** Open a checkpoint's sheet from the list. An optional one reads "Loading Dock (optional)". */
   const openCheckpoint = async (c) => {
@@ -186,19 +193,19 @@ test(`${Platform.OS}: a tour - tasks, a wrong tag, a typed tag, a skip`, async (
     }
   };
 
-  // The first: every task ticked, a wrong tag refused, then its own typed in.
+  // The first: every task ticked, the next checkpoint's code and a made-up
+  // one refused, then its own typed in from the printed tag.
   await openCheckpoint(first);
   await tickTasks(first);
   expectAccessible('Checkpoint sheet');
-  if (first.nfc_tag_id) {
-    await fill('Tag ID', 'USC-NFC-NOT-THIS-ONE');
-    await tap('button', 'Verify');
-    await seeText('That tag belongs to a different checkpoint.');
-    await fill('Tag ID', first.nfc_tag_id);
-    await tap('button', 'Verify');
-  } else {
-    await tap('button', 'Mark visited');
-  }
+  await fill('Code printed on the tag', printedCode(second));
+  await tap('button', 'Verify');
+  await seeText('That tag belongs to a different checkpoint.');
+  await fill('Code printed on the tag', 'USC-NOT-A-REAL-TAG');
+  await tap('button', 'Verify');
+  await seeText('That code is not on any checkpoint. Check it against the tag and try again.');
+  await fill('Code printed on the tag', printedCode(first).toLowerCase());
+  await tap('button', 'Verify');
   await seeText(`${first.name} recorded.`);
   await tap('button', 'Close');
 
@@ -224,7 +231,8 @@ test(`${Platform.OS}: a tour - tasks, a wrong tag, a typed tag, a skip`, async (
   const done = (await call(`/tours/runs/${runId}`, { token: officer.token })).data;
   expect(done.run.status).toBe('completed_with_skips');
   const byId = Object.fromEntries(done.checkpoints.map((c) => [c.checkpoint_id, c]));
-  expect(byId[first.checkpoint_id]).toMatchObject({ status: 'done', method: first.nfc_tag_id ? 'nfc' : 'manual' });
+  // Typed off the printed tag: recorded as a read of that tag.
+  expect(byId[first.checkpoint_id]).toMatchObject({ status: 'done', method: 'qr' });
   expect(byId[second.checkpoint_id]).toMatchObject({ status: 'skipped', skip_reason: 'Stairwell closed by the client for painting.' });
   // A tap proves nothing about the tag: recorded as marked by hand.
   for (const c of rest) expect(byId[c.checkpoint_id]).toMatchObject({ status: 'done', method: 'manual' });
@@ -252,6 +260,9 @@ test(`${Platform.OS}: a message from their supervisor, answered`, async () => {
   await seeText(subject);
   expectAccessible('Messages');
   await press(subject);
+  // The list's preview carries the same words and sender, so wait for the
+  // conversation itself: its reply box.
+  await until(() => screen.getByLabelText('Reply'), { what: 'the conversation to open' });
   await seeText('The east gate code changes to 4410 at 22:00. Confirm you have it.');
   await seeText('Renata Diaz');
   expectAccessible('Conversation');

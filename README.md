@@ -670,6 +670,11 @@ EXPO_PUBLIC_API_URL=http://192.168.1.50:4000/api npm run mobile
   block completion until they are dealt with. In the browser the camera reads the
   printed QR tag (Chrome and Edge; elsewhere, type the code printed under it). A
   checkpoint marked visited without a tag is recorded as manual, never as a scan.
+  The officer's app is never sent a tag's code, so a typed code proves the officer
+  read the tag, and is recorded as a read of it; on the demo site, where no tags
+  are on the walls, each checkpoint's code is shown, marked as the demo's.
+  Supervisors see how much of each walk was read from tags, and the client portal
+  shows how every checkpoint was recorded.
 - **Post orders** — when a supervisor changes the standing orders for the officer's
   post, the home screen leads with them: what changed, who changed it, and the full
   orders, until the officer confirms "I have read these orders". Only the version
@@ -1631,8 +1636,8 @@ npx eas build --platform ios        # needs an Apple Developer account
   development build.
 - **NFC tag scanning** is built and wired to the tour screen, but the native module only
   exists in a development or production build — it will not work in Expo Go. The app
-  detects this and falls back to typing the tag ID or marking the checkpoint visited;
-  the server validates the tag identically either way.
+  detects this and falls back to typing the code printed on the tag or marking the
+  checkpoint visited; the server validates the tag identically either way.
 - **Push notifications** are built end to end (device registration, urgent broadcasts,
   check-ins falling due, duress alerts, messages). They need `eas build:configure` to
   write a project ID into `app.json`, and FCM/APNs credentials via `npx eas credentials`.
@@ -1749,7 +1754,8 @@ The suites, in the order they run:
   orders screen or the Sites screen, has to be read again, and the supervisor's list of
   who has not read it is right. Alerts are ranked by severity, carry a link to where
   they are handled, and read marks are per person. A checkpoint accepts its NFC tag,
-  its QR code or its own printed code, and refuses another checkpoint's. Clients read
+  its QR code or its own printed code, and refuses another checkpoint's or one on no
+  checkpoint; the officer is never sent a code, and a scan has to carry its tag. Clients read
   only their own posts' orders, without the author; a request is scoped to their own
   post, capped at three waiting, applied only to its own post and answered once, and
   both answers reach the client in the portal and by email. Incident follow-ups are

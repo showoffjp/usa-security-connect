@@ -253,6 +253,14 @@ function BuildingIssues() {
 }
 const sitesLabel = (i) => (i.site_name ? ` · ${i.site_name}` : '');
 
+/** How a checkpoint was recorded: a tag read on the spot, or marked by hand. */
+const CHECKPOINT_METHOD = {
+  nfc: 'Tag tapped (NFC)',
+  qr: 'Tag scanned (QR)',
+  gps: 'Confirmed by GPS',
+  manual: 'Marked visited',
+};
+
 /* ------------------------------------------------------- feedback -- */
 
 /** A month's rating per property, and our replies to earlier ones. */
@@ -1239,6 +1247,7 @@ function PatrolDialog({ runId, onClose }) {
                     <div className="nowrap" style={{ textAlign: 'right' }}>
                       <StatusChip value={c.status} />
                       <div className="tiny muted">{c.scanned_at ? fmtTime(c.scanned_at) : '--'}</div>
+                      {c.status === 'done' && <div className="tiny muted">{CHECKPOINT_METHOD[c.method] || 'Marked visited'}</div>}
                     </div>
                   </div>
                 </li>

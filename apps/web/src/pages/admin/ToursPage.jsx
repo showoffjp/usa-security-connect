@@ -267,6 +267,11 @@ export default function AdminToursPage() {
                       <td className="small">
                         {r.done}/{r.total}
                         {r.skipped > 0 && <Chip kind="warn">{r.skipped} skipped</Chip>}
+                        {r.done > 0 && (
+                          <div className="tiny muted">
+                            {Number(r.tagged) === Number(r.done) ? 'All by tag' : `${r.tagged} by tag, ${r.done - r.tagged} marked visited`}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <StatusChip value={r.status} />

@@ -1938,6 +1938,8 @@ adminRouter.get(
                 u.first_name || ' ' || u.last_name AS officer,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id) AS total,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id AND x.status = 'done') AS done,
+                (SELECT COUNT(*) FROM tour_run_checkpoints x
+                  WHERE x.tour_run_id = tr.id AND x.status = 'done' AND x.method IN ('nfc', 'qr')) AS tagged,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id AND x.status = 'skipped') AS skipped
          FROM tour_runs tr
          JOIN tours t ON t.id = tr.tour_id

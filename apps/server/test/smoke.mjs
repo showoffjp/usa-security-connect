@@ -119,8 +119,16 @@ log(run.status === 201, 'tour started', `${run.data?.progress?.total} checkpoint
 
 const runId = run.data?.run?.id;
 const firstCp = run.data?.checkpoints?.[0];
+log(run.data.checkpoints.every((c) => !('nfc_tag_id' in c) && !('qr_code' in c) && typeof c.has_nfc_tag === 'boolean'),
+  'the officer is told whether there is a tag to tap, never its code');
+// The code is what the tag itself carries; a supervisor's tag sheet has it.
+const tagSheet = await call(`/admin/tours/${run.data.run.tour_id}`, { token: aTok });
+const firstTag = tagSheet.data?.checkpoints?.find((c) => c.id === firstCp.checkpoint_id)?.nfc_tag_id;
+log((await call(`/tours/runs/${runId}/checkpoints/${firstCp.checkpoint_id}/scan`, {
+  token: oTok, method: 'POST', body: { method: 'nfc' },
+})).status === 422, 'a scan with no tag is not recorded as one');
 const scan = await call(`/tours/runs/${runId}/checkpoints/${firstCp.checkpoint_id}/scan`, {
-  token: oTok, method: 'POST', body: { method: 'nfc', tagId: firstCp.nfc_tag_id },
+  token: oTok, method: 'POST', body: { method: 'nfc', tagId: firstTag },
 });
 log(scan.status === 200 && scan.data.progress.done === 1, 'checkpoint scanned (NFC)', `${scan.data?.progress?.done}/${scan.data?.progress?.total}`);
 

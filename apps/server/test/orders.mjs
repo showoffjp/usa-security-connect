@@ -150,6 +150,9 @@ if (start.status === 409 && start.data.details?.activeRunId) {
 log(start.status === 201, 'the officer starts the walk');
 const runId = start.data.run.id;
 const cp = (name) => start.data.checkpoints.find((c) => c.name === name);
+log(start.data.checkpoints.every((c) => !('nfc_tag_id' in c) && !('qr_code' in c) && !('demo_tag_code' in c)),
+  'the officer is never sent a tag\'s code, so typing one proves they read the tag');
+log(cp('NFC and QR').has_nfc_tag && !cp('QR only').has_nfc_tag, 'only whether there is an NFC tag to tap');
 const scan = (c, tagId, method = 'qr') =>
   call(`/tours/runs/${runId}/checkpoints/${c.checkpoint_id}/scan`, { token: marcus, method: 'POST', body: { method, tagId } });
 
@@ -158,7 +161,11 @@ log((await scan(cp('QR only'), 'usc-qr-test-1 ')).status === 200, 'its own QR is
 log((await scan(cp('NFC and QR'), 'USC-QR-TEST-2')).status === 200, 'a checkpoint with both takes the QR');
 const noTag = cp('No tag');
 const otherCode = `USC-CP-${cp('No tag either').checkpoint_id}`;
-log((await scan(noTag, otherCode)).status === 409, "an untagged checkpoint refuses another checkpoint's printed code");
+const elsewhere = await scan(noTag, otherCode);
+log(elsewhere.status === 409 && /different checkpoint/.test(elsewhere.data?.error), "an untagged checkpoint refuses another checkpoint's printed code");
+const madeUp = await scan(noTag, 'ANYTHING-AT-ALL');
+log(madeUp.status === 409 && /not on any checkpoint/.test(madeUp.data?.error), 'and a code that is on no checkpoint at all', madeUp.data?.error);
+log((await scan(noTag, '', 'qr')).status === 422, 'a QR scan has to carry the code it read');
 const own = await scan(noTag, `USC-CP-${noTag.checkpoint_id}`);
 log(own.status === 200, 'and accepts its own printed code');
 const recorded = own.data.checkpoints.find((c) => c.checkpoint_id === cp('QR only').checkpoint_id);
