@@ -226,10 +226,12 @@ Honest list. None of it blocks going live, but you will want to know.
   phone, email and payment instructions are blank and are simply omitted from
   the printed invoice; the admin console says so on every invoice until they
   are set. Fill them in before sending one to a client.
-- **Invoice cost is base pay only.** The overtime premium accrues to an
-  officer's week, not to one client's site, and apportioning it across sites is
-  a judgement call nobody has made yet. Margin is therefore slightly
-  optimistic on weeks with overtime. This is stated in the UI.
+- **Invoice cost is base pay plus any holiday premium, never overtime.** The
+  overtime premium accrues to an officer's week, not to one client's site, and
+  apportioning it across sites is a judgement call nobody has made yet. Margin
+  is therefore slightly optimistic on weeks with overtime. This is stated in
+  the UI. Holiday premium is the shift's own, so it is counted against the
+  site, the same way on the invoice and in the site and daily reports.
 - **Rate-limit counters are rows, and they are written on every login
   attempt.** That is one extra write per attempt. It is the right trade at this
   size; at a much larger one it belongs in a KV store.

@@ -36,10 +36,14 @@ section('the correction already in the demo');
 const seeded = (await punchLog('&type=clock_in')).find((p) => p.location_fix);
 log(Boolean(seeded), 'the punch log shows a clock-in a supervisor corrected');
 log(seeded?.location_fix.by === 'Renata Diaz' && seeded.location_fix.reason.length > 10 && seeded.location_fix.count === 1, 'with who corrected it and why');
-log(seeded?.location_fix.original.geofence === 'outside' && seeded.location_fix.original.distance_m > 300 && seeded.location_fix.original.latitude != null,
-  "and what the phone first reported, outside the geofence", `${seeded?.location_fix.original.distance_m} m`);
-log(seeded?.geofence === 'inside' && seeded.distance_m === 0, 'now at the post');
+// The seed picks whichever drifted clock-in fits its window, so how far off it
+// was depends on the post's fence: what matters is that it was outside it.
 const seededFlag = seeded ? await flagFor('geofence_violation', seeded.ref_id) : null;
+const seededRadius = seededFlag?.detail?.radius_m;
+log(seeded?.location_fix.original.geofence === 'outside' && seededRadius > 0 &&
+  seeded.location_fix.original.distance_m > seededRadius && seeded.location_fix.original.latitude != null,
+  "and what the phone first reported, outside the geofence", `${seeded?.location_fix.original.distance_m} m, fence ${seededRadius} m`);
+log(seeded?.geofence === 'inside' && seeded.distance_m === 0, 'now at the post');
 log(Boolean(seededFlag?.resolved_at) && /Location corrected/.test(seededFlag.resolution_note || ''), 'and its flag closed, saying why');
 
 /* ============================================================== who may === */

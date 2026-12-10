@@ -182,9 +182,14 @@ export async function loadPricedEntries(f) {
           : amountForMinutes(paid, r.pay_rate_cents);
     // Holiday hours bill at the holiday rate. The premium they pay is worked
     // out per week by personPay; here it is only the entry's own share, for
-    // the cost an invoice carries against the client's site.
+    // the cost a site carries: priced exactly as an invoice prices it, so the
+    // site reports and the invoice agree on what the holiday cost.
     const holidayBillRate = holiday && billRate != null ? Math.round(billRate * holiday.bill_multiplier) : billRate;
     const earnsHolidayPay = r.pay_type === 'hourly' && r.employment_type === 'w2' && !r.exempt;
+    const holidayPremium =
+      holiday && earnsHolidayPay && r.pay_rate_cents != null
+        ? amountForMinutes(paid, Math.round(r.pay_rate_cents * holiday.pay_multiplier)) - baseCost
+        : 0;
     return {
       ...r,
       clock_in_at: sqlToIso(r.clock_in_at),
@@ -195,8 +200,9 @@ export async function loadPricedEntries(f) {
       charged_rate_cents: holidayBillRate,
       billed_cents: holidayBillRate != null ? amountForMinutes(paid, holidayBillRate) : 0,
       base_cost_cents: baseCost,
-      holiday_premium_cents:
-        holiday && earnsHolidayPay && r.pay_rate_cents != null ? Math.round((paid / 60) * r.pay_rate_cents * (holiday.pay_multiplier - 1)) : 0,
+      holiday_premium_cents: holidayPremium,
+      // What the entry cost the site it was worked at: base pay and any holiday premium.
+      site_cost_cents: baseCost + holidayPremium,
       week: payrollWeekOf(sqlToIso(r.clock_in_at)),
       day,
     };

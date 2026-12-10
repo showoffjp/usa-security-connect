@@ -234,19 +234,39 @@ const raw = await call(
   `/admin/time-entries?userId=${janelle.user_id}&from=${fromDate.toISOString()}&to=${new Date(toDate - 1).toISOString()}`,
   { token: supervisor }
 );
+// A shift that starts on a company holiday pays the holiday multiplier; hours
+// that are overtime as well get the larger of the two premiums, not both.
+const holidayOn = new Map();
+for (const year of new Set([from.slice(0, 4), to.slice(0, 4)])) {
+  for (const h of (await call(`/holidays?year=${year}`, { token: supervisor })).data?.holidays || []) holidayOn.set(h.day, h);
+}
 const weeks = new Map();
-for (const e of raw.data.entries) {
+for (const e of [...raw.data.entries].sort((a, b) => new Date(a.clock_in_at) - new Date(b.clock_in_at))) {
   if (!e.clock_out_at) continue;
   const key = mondayOf(new Date(e.clock_in_at)).getTime();
-  weeks.set(key, (weeks.get(key) || 0) + e.minutes_worked - (e.unpaid_break_minutes || 0));
+  const week = weeks.get(key) || [];
+  week.push({ minutes: e.minutes_worked - (e.unpaid_break_minutes || 0), holiday: holidayOn.get(localDate(new Date(e.clock_in_at))) });
+  weeks.set(key, week);
 }
+const rateCents = janelleRate.pay_rate * 100;
+const otMultiplier = janelleRate.overtime_multiplier;
 let expectedCents = 0;
 let expectedOt = 0;
-for (const minutes of weeks.values()) {
+for (const week of weeks.values()) {
+  const minutes = week.reduce((n, e) => n + e.minutes, 0);
   const regular = Math.min(minutes, 2400);
   const ot = Math.max(0, minutes - 2400);
   expectedOt += ot;
-  expectedCents += Math.round((regular / 60) * janelleRate.pay_rate * 100 + (ot / 60) * janelleRate.pay_rate * 100 * janelleRate.overtime_multiplier);
+  let premium = 0;
+  let before = 0;
+  for (const e of week) {
+    const otPart = Math.max(0, before + e.minutes - Math.max(2400, before));
+    before += e.minutes;
+    if (!e.holiday) continue;
+    const mult = Number(e.holiday.pay_multiplier);
+    premium += ((e.minutes - otPart) / 60) * rateCents * (mult - 1) + (otPart / 60) * rateCents * Math.max(0, mult - otMultiplier);
+  }
+  expectedCents += Math.round((regular / 60) * rateCents + (ot / 60) * rateCents * otMultiplier) + Math.round(premium);
 }
 log(expectedOt > 0, 'the W-2 officer checked worked overtime in the period', `${(expectedOt / 60).toFixed(2)} h`);
 log(Math.abs(Math.round(janelle.gross_pay * 100) - expectedCents) <= 2,
@@ -304,14 +324,16 @@ log((await call(`/admin/pay-rates/${marcus.id}`, { token: admin, method: 'PATCH'
   'a change needs a reason');
 
 const before = (await call(`/admin/pay-rates/${marcus.id}/history`, { token: admin })).data.history.length;
+// Three days back is always after the week the seed closes, whatever today is.
+const promotedOn = localDate(addDays(new Date(), -3));
 const raise = await call(`/admin/pay-rates/${marcus.id}`, {
   token: admin,
   method: 'PATCH',
-  body: { payRate: 23.25, billRate: 36, effectiveOn: '2026-10-05', reason: 'Promoted to lead officer' },
+  body: { payRate: 23.25, billRate: 36, effectiveOn: promotedOn, reason: 'Promoted to lead officer' },
 });
-log(raise.status === 200 && raise.data.changed, 'an administrator changes a rate with a reason and effective date');
+log(raise.status === 200 && raise.data.changed, 'an administrator changes a rate with a reason and effective date', raise.data?.error);
 const after = (await call(`/admin/pay-rates/${marcus.id}/history`, { token: admin })).data.history;
-log(after.length === before + 1 && after[0].reason === 'Promoted to lead officer' && after[0].effective_on === '2026-10-05',
+log(after.length === before + 1 && after[0].reason === 'Promoted to lead officer' && after[0].effective_on === promotedOn,
   'the change is on the history with its reason and date');
 const marcusNow = (await call(`/admin/employees/${marcus.id}`, { token: admin })).data.employee;
 log(marcusNow.pay_rate_cents === 2325 && marcusNow.bill_rate_cents === 3600, 'and on the employee record the timesheet reads');

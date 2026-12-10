@@ -394,8 +394,10 @@ agree. Things worth knowing when reading them:
 - **Overtime is decided per payroll week (Monday to Sunday)**, never across a range.
   Forty hours in each of two weeks is eighty hours of straight time. A range that
   starts or ends mid-week counts only the hours inside it.
-- **Labor cost by site is base pay.** The overtime premium belongs to the officer's
-  week, not to any one site, so it appears in the payroll and overtime reports.
+- **Labor cost by site is base pay plus any holiday premium.** A holiday shift's
+  premium is that shift's own, so the site carries it, exactly as its invoice
+  does. The overtime premium belongs to the officer's week, not to any one site,
+  so it appears in the payroll and overtime reports.
 - **Billing** uses the shift's own rate if one was agreed, then the post's standing
   rate, then the officer's.
 - **Each hour is paid at the rate in effect that day.** When a rate changes mid-week,
