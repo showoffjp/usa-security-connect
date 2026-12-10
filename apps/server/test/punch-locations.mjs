@@ -15,6 +15,7 @@ import { call, log, section, signIn, finish, localDay } from './harness.mjs';
 
 const pinFor = (code) => String(((Number(code) * 7919) % 9000) + 1000);
 const north = (lat, lng, m) => [Number((lat + m / 111320).toFixed(6)), lng];
+const FT = 0.3048;
 
 const admin = await signIn('1001', '2468');
 const supervisor = await signIn('1002', '3571');
@@ -73,12 +74,12 @@ for (const c of ['1043', '1042', '1041']) {
 }
 log(Boolean(officer), 'a floating officer, off duty', code);
 
-const [farLat, farLng] = north(post.latitude, post.longitude, 700);
+const [farLat, farLng] = north(post.latitude, post.longitude, 2300 * FT);
 const clockIn = await call('/timeclock/clock-in', {
   token: officer, method: 'POST',
   body: { postId: post.id, latitude: farLat, longitude: farLng, accuracy: 8, method: 'gps', overrideReason: 'The app says I am across the road but I am at the door' },
 });
-log(clockIn.status === 201 && clockIn.data.geofence.status === 'outside', 'their phone puts the clock-in 700 m away', clockIn.data?.error);
+log(clockIn.status === 201 && clockIn.data.geofence.status === 'outside', 'their phone puts the clock-in 2,300 ft away, past the 1,500 ft fence', clockIn.data?.error);
 const entryId = clockIn.data?.entry?.id;
 log(Boolean(await flagFor('geofence_violation', entryId)), 'which raises a flag');
 const url = `/admin/punches/clock_in/${entryId}/location`;
@@ -99,13 +100,13 @@ const closedFlag = await flagFor('geofence_violation', entryId);
 log(Boolean(closedFlag?.resolved_at) && /Seen at the door/.test(closedFlag.resolution_note || ''), 'saying why');
 log((await call(url, { token: supervisor, method: 'POST', body: { atPost: true, reason: 'Seen at the door on the mall camera' } })).status === 409, 'putting it where it already is changes nothing');
 
-const [exLat, exLng] = north(post.latitude, post.longitude, 450);
+const [exLat, exLng] = north(post.latitude, post.longitude, 1800 * FT);
 const exact = await call(url, { token: admin, method: 'POST', body: { latitude: exLat, longitude: exLng, reason: 'Camera shows them in the far car park, not at the door' } });
-log(exact.status === 200 && exact.data.punch.location.geofence === 'outside' && Math.abs(exact.data.punch.location.distance_m - 450) <= 5
-  && exact.data.punch.location.latitude === exLat, 'an administrator puts it at exact coordinates, 450 m out', exact.data?.error);
+log(exact.status === 200 && exact.data.punch.location.geofence === 'outside' && Math.abs(exact.data.punch.location.distance_m - 1800 * FT) <= 5
+  && exact.data.punch.location.latitude === exLat, 'an administrator puts it at exact coordinates, 1,800 ft out', exact.data?.error);
 log(exact.data?.flag?.action === 'reopened', 'which reopens the flag');
 const reopened = await flagFor('geofence_violation', entryId);
-log(!reopened?.resolved_at && reopened?.detail?.corrected === true && Math.abs(reopened.detail.distance_m - 450) <= 5, 'with the corrected distance');
+log(!reopened?.resolved_at && reopened?.detail?.corrected === true && Math.abs(reopened.detail.distance_m - 1800 * FT) <= 5, 'with the corrected distance');
 
 const history = await call(url, { token: supervisor });
 log(history.data?.fixes?.length === 2 && history.data.fixes[0].fixed_by_name === 'Renata Diaz' && history.data.fixes[1].fixed_by_name === 'Vince Ortega',
@@ -121,7 +122,7 @@ section('a check-in');
 const first = await call('/timeclock/check-in', { token: officer });
 const checkId = first.data?.checkIn?.id;
 const awayCheck = await call('/timeclock/check-in', { token: officer, method: 'POST', body: { checkId, latitude: farLat, longitude: farLng, accuracy: 9 } });
-log(awayCheck.data?.location?.geofence === 'outside', 'a check-in answered with a reading 700 m away');
+log(awayCheck.data?.location?.geofence === 'outside', 'a check-in answered with a reading 2,300 ft away');
 log(Boolean(await flagFor('check_in_away', checkId)), 'flags them away from the post');
 const checkUrl = `/admin/punches/check_in/${checkId}/location`;
 const checkFixed = await call(checkUrl, { token: supervisor, method: 'POST', body: { atPost: true, reason: 'Radioed in from the door at the time' } });
@@ -136,11 +137,11 @@ log((await call(`/admin/punches/check_in/${pending?.id}/location`, { token: supe
 section('a clock-out');
 
 log((await call(`/admin/punches/clock_out/${entryId}/location`, { token: supervisor })).status === 409, 'a shift still running has no clock-out to correct');
-const [outLat, outLng] = north(post.latitude, post.longitude, 380);
+const [outLat, outLng] = north(post.latitude, post.longitude, 1700 * FT);
 const out = await call('/timeclock/clock-out', { token: officer, method: 'POST', body: { latitude: outLat, longitude: outLng, accuracy: 7 } });
-log(out.status === 200, 'they clock out 380 m away', out.data?.error);
+log(out.status === 200, 'they clock out 1,700 ft away', out.data?.error);
 const outRow = (await punchLog(`&type=clock_out&userId=${clockIn.data.entry.user_id}`)).find((p) => p.ref_id === entryId);
-log(outRow?.geofence === 'outside' && Math.abs(outRow.distance_m - 380) <= 5, 'the punch log has how far from the post they clocked out', `${outRow?.distance_m}`);
+log(outRow?.geofence === 'outside' && Math.abs(outRow.distance_m - 1700 * FT) <= 5, 'the punch log has how far from the post they clocked out', `${outRow?.distance_m}`);
 const outFixed = await call(`/admin/punches/clock_out/${entryId}/location`, { token: supervisor, method: 'POST', body: { atPost: true, reason: 'Handed the keys over at the desk' } });
 log(outFixed.status === 200 && outFixed.data.punch.location.geofence === 'inside' && outFixed.data.flag === null, 'corrected to the post, with no flag of its own');
 
