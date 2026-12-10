@@ -825,6 +825,37 @@ for (const u of STAFF) {
   await officer.context.close();
 }
 
+/* ------------------------------------------- tours: a walk with skips --- */
+{
+  console.log('\n--- Tours: a supervisor opens a walk with skipped checkpoints from its alert ---');
+  const api = async (path, token) =>
+    (await fetch(`${WEB}/api${path}`, { headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } })).json();
+  const supToken = (await fetch(`${WEB}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ employeeCode: '1002', pin: '3571' }),
+  }).then((r) => r.json())).token;
+  const alert = (await api('/admin/alerts', supToken)).alerts?.find((a) => a.key?.startsWith('tour:'));
+  log(Boolean(alert?.link?.includes('/admin/tours?run=')), 'a skipped-checkpoint alert links to the walk itself', alert?.link);
+  const sup = await watchedPage({ width: 1366, height: 900 });
+  await staffSignIn(sup.page, '1002', '3571');
+  if (alert) {
+    await sup.page.goto(WEB + alert.link);
+    await sup.page.waitForSelector('[role="dialog"] .timeline', { timeout: 10000 });
+    await settle(sup.page);
+    const dialog = sup.page.locator('[role="dialog"]');
+    log((await dialog.locator('text=/^Skipped: .{3,}/').count()) >= 1, 'it opens on the walk, with why each checkpoint was skipped');
+    log((await dialog.locator('text=/Tag (tapped|scanned)|Marked visited/').count()) >= 1, 'and how every other one was recorded');
+    await checkScreen('supervisor: a tour walk', sup.page, sup.problems);
+    await sup.page.click('[role="dialog"] .modal-foot button:has-text("Close")');
+    await settle(sup.page);
+    log(!new URL(sup.page.url()).searchParams.has('run') && (await sup.page.locator('[role="dialog"]').count()) === 0,
+      'closing it leaves the walks list');
+    await sup.page.locator('table.data tbody tr').first().locator('button.link-btn').click();
+    await sup.page.waitForSelector('[role="dialog"] .timeline', { timeout: 10000 });
+    log(true, 'any walk on the list opens the same way');
+  }
+  await sup.context.close();
+}
+
 /* ----------------------------- round 12: invoice questions, incident print --- */
 {
   console.log('\n--- Invoice questions and printable incident reports ---');

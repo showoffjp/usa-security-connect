@@ -673,8 +673,11 @@ EXPO_PUBLIC_API_URL=http://192.168.1.50:4000/api npm run mobile
   The officer's app is never sent a tag's code, so a typed code proves the officer
   read the tag, and is recorded as a read of it; on the demo site, where no tags
   are on the walls, each checkpoint's code is shown, marked as the demo's.
-  Supervisors see how much of each walk was read from tags, and the client portal
-  shows how every checkpoint was recorded.
+  Supervisors see how much of each walk was read from tags, and open any walk
+  checkpoint by checkpoint: when and how each was recorded, how far from it the
+  phone was, its tasks, and why any was skipped. The alert for a walk finished
+  with required checkpoints skipped opens that walk. The client portal shows how
+  every checkpoint was recorded.
 - **Post orders** — when a supervisor changes the standing orders for the officer's
   post, the home screen leads with them: what changed, who changed it, and the full
   orders, until the officer confirms "I have read these orders". Only the version
@@ -1755,7 +1758,8 @@ The suites, in the order they run:
   who has not read it is right. Alerts are ranked by severity, carry a link to where
   they are handled, and read marks are per person. A checkpoint accepts its NFC tag,
   its QR code or its own printed code, and refuses another checkpoint's or one on no
-  checkpoint; the officer is never sent a code, and a scan has to carry its tag. Clients read
+  checkpoint; the officer is never sent a code, and a scan has to carry its tag. A
+  supervisor reads the walk back as recorded, and a skip alert opens its walk. Clients read
   only their own posts' orders, without the author; a request is scoped to their own
   post, capped at three waiting, applied only to its own post and answered once, and
   both answers reach the client in the portal and by email. Incident follow-ups are

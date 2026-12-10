@@ -1953,6 +1953,65 @@ adminRouter.get(
   })
 );
 
+/**
+ * One walk, checkpoint by checkpoint: when each was reached and how, where the
+ * phone was, the tasks ticked, and why any was skipped. The skip alert opens
+ * this; the client portal shows the client the same walk without the places.
+ */
+adminRouter.get(
+  '/tour-runs/:id',
+  wrap(async (req, res) => {
+    const id = idParam(req.params.id, 'tour walk');
+    const run = await db
+      .prepare(
+        `SELECT tr.id, tr.tour_id, tr.status, tr.started_at, tr.completed_at,
+                t.name AS tour_name, t.expected_minutes, s.name AS site_name,
+                u.first_name || ' ' || u.last_name AS officer, u.employee_code
+         FROM tour_runs tr
+         JOIN tours t ON t.id = tr.tour_id
+         JOIN sites s ON s.id = t.site_id
+         JOIN users u ON u.id = tr.user_id
+         WHERE tr.id = ?`
+      )
+      .get(id);
+    if (!run) throw new HttpError(404, 'Tour walk not found.');
+    const checkpoints = await db
+      .prepare(
+        `SELECT trc.id, trc.checkpoint_id, trc.status, trc.scanned_at, trc.method, trc.skip_reason,
+                trc.latitude, trc.longitude, c.name, c.sequence, c.required,
+                c.latitude AS checkpoint_lat, c.longitude AS checkpoint_lng
+         FROM tour_run_checkpoints trc
+         JOIN checkpoints c ON c.id = trc.checkpoint_id
+         WHERE trc.tour_run_id = ?
+         ORDER BY c.sequence, c.id`
+      )
+      .all(run.id);
+    const tasks = await db
+      .prepare(
+        `SELECT trt.id, trt.tour_run_checkpoint_id, trt.status, trt.note, trt.completed_at, ct.label, ct.required
+         FROM tour_run_tasks trt
+         JOIN checkpoint_tasks ct ON ct.id = trt.checkpoint_task_id
+         JOIN tour_run_checkpoints trc ON trc.id = trt.tour_run_checkpoint_id
+         WHERE trc.tour_run_id = ?
+         ORDER BY ct.sequence, ct.id`
+      )
+      .all(run.id);
+    const minutes =
+      run.completed_at ? Math.round((new Date(sqlToIso(run.completed_at)) - new Date(sqlToIso(run.started_at))) / 60000) : null;
+    res.json({
+      run: { ...isoFields(run, ['started_at', 'completed_at']), minutes },
+      checkpoints: checkpoints.map(({ checkpoint_lat: cLat, checkpoint_lng: cLng, ...c }) => ({
+        ...isoFields(c, ['scanned_at']),
+        required: Boolean(c.required),
+        // How far from the checkpoint the phone was when it was recorded.
+        distance_m:
+          c.latitude != null && cLat != null ? Math.round(distanceMeters(c.latitude, c.longitude, cLat, cLng)) : null,
+        tasks: tasks.filter((t) => t.tour_run_checkpoint_id === c.id).map((t) => isoFields(t, ['completed_at'])),
+      })),
+    });
+  })
+);
+
 /* =============================================================== audit log === */
 
 adminRouter.get(
@@ -2516,7 +2575,7 @@ async function buildAlerts(userId) {
        ORDER BY tr.completed_at DESC LIMIT 25`
     )
     .all(since)) {
-    push({ key: `tour:${r.id}`, kind: 'tour', severity: 'warning', at: r.completed_at, link: '/admin/tours',
+    push({ key: `tour:${r.id}`, kind: 'tour', severity: 'warning', at: r.completed_at, link: `/admin/tours?run=${r.id}`,
       title: `${s(Number(r.skipped), 'required checkpoint')} skipped: ${r.tour_name}`, detail: `${r.officer} at ${r.site_name}` });
   }
 
@@ -2530,7 +2589,7 @@ async function buildAlerts(userId) {
        ORDER BY tr.started_at DESC LIMIT 25`
     )
     .all(since, toSql(new Date(Date.now() - 4 * 3600000)))) {
-    push({ key: `tour-open:${r.id}`, kind: 'tour', severity: 'warning', at: r.started_at, link: '/admin/tours',
+    push({ key: `tour-open:${r.id}`, kind: 'tour', severity: 'warning', at: r.started_at, link: `/admin/tours?run=${r.id}`,
       title: `Tour not finished: ${r.tour_name}`, detail: `${r.officer} at ${r.site_name}, ${r.status === 'abandoned' ? 'abandoned' : 'still open after 4 hours'}` });
   }
 

@@ -177,6 +177,26 @@ log(manual.status === 200 && manual.data.checkpoints.find((c) => c.name === 'No 
   'marking a checkpoint visited without a tag is recorded as manual, not as a scan');
 await call(`/tours/runs/${runId}/complete`, { token: marcus, method: 'POST' });
 
+// The supervisor reads the walk back, checkpoint by checkpoint, as recorded.
+const walk = await call(`/admin/tour-runs/${runId}`, { token: supervisor });
+const walked = Object.fromEntries((walk.data?.checkpoints || []).map((c) => [c.name, c]));
+log(walk.status === 200 && walk.data.run.tour_name === 'QR tag test walk' && walk.data.checkpoints.length === 4,
+  'a supervisor opens the walk, every checkpoint on it');
+log(walked['QR only']?.method === 'qr' && walked['No tag either']?.method === 'manual' && walked['QR only'].scanned_at,
+  'with how and when each was recorded');
+log((await call(`/admin/tour-runs/${runId}`, { token: marcus })).status === 403, 'an officer cannot open the supervisor view of a walk');
+log((await call('/admin/tour-runs/999999', { token: supervisor })).status === 404, 'a walk that does not exist is not found');
+const tourRows = (await call('/admin/tour-runs', { token: supervisor })).data?.runs || [];
+const ours = tourRows.find((r) => r.id === runId);
+log(Number(ours?.tagged) === 3 && Number(ours?.done) === 4, 'the walks list counts what was read from a tag', `${ours?.tagged} of ${ours?.done}`);
+
+// A walk finished with required checkpoints skipped raises an alert that opens it, reasons and all.
+const skipAlert = (await call('/admin/alerts', { token: supervisor })).data?.alerts?.find((a) => a.key?.startsWith('tour:'));
+const skippedRun = Number(/[?&]run=(\d+)/.exec(skipAlert?.link || '')?.[1]);
+const skippedWalk = skippedRun ? await call(`/admin/tour-runs/${skippedRun}`, { token: supervisor }) : null;
+log(Boolean(skippedRun) && skippedWalk?.data?.checkpoints?.some((c) => c.status === 'skipped' && c.required && c.skip_reason),
+  'a skipped-checkpoint alert opens that walk, with why each was skipped', skipAlert?.link);
+
 /* ================================================ client change requests === */
 section('post orders: clients asking for changes');
 

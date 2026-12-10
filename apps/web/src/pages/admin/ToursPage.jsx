@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
-import { fmtDateTime, fmtRelative } from '../../lib/format.js';
+import { fmtDateTime, fmtRelative, fmtTime } from '../../lib/format.js';
 import {
   LoadingPage, Empty, Icon, Chip, StatusChip, Modal, Field, Segmented, useToast, Banner,
 } from '../../components/ui.jsx';
@@ -181,14 +181,127 @@ function TourBuilder({ sites, onClose, onSaved }) {
   );
 }
 
+/** How a checkpoint was recorded: a tag read on the spot, or marked by hand. */
+const METHOD = {
+  nfc: 'Tag tapped (NFC)',
+  qr: 'Tag scanned (QR)',
+  gps: 'Confirmed by GPS',
+  manual: 'Marked visited, no tag',
+};
+const TASK_STATE = { done: 'done', skipped: 'skipped', pending: 'not done' };
+
+/** One walk, checkpoint by checkpoint: when, how, where the phone was, and why any was skipped. */
+function WalkDetail({ runId, onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setData(null);
+    setError('');
+    api.get(`/admin/tour-runs/${runId}`).then(setData, (err) => setError(err.message));
+  }, [runId]);
+  const run = data?.run;
+  return (
+    <Modal
+      title={run ? run.tour_name : 'Tour walk'}
+      onClose={onClose}
+      footer={
+        <button className="btn btn-ghost" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      {error ? (
+        <Banner kind="warn" title="This walk could not be loaded">
+          {error}
+        </Banner>
+      ) : !data ? (
+        <div className="small muted" role="status">
+          Loading the walk...
+        </div>
+      ) : (
+        <div className="stack">
+          <dl className="kv">
+            <dt>Officer</dt>
+            <dd>
+              {run.officer} ({run.employee_code})
+            </dd>
+            <dt>Site</dt>
+            <dd>{run.site_name}</dd>
+            <dt>Started</dt>
+            <dd>{fmtDateTime(run.started_at)}</dd>
+            <dt>Finished</dt>
+            <dd>
+              {run.completed_at
+                ? `${fmtDateTime(run.completed_at)}, ${run.minutes} min${run.expected_minutes ? ` (expected ${run.expected_minutes})` : ''}`
+                : 'Not finished'}
+            </dd>
+            <dt>Status</dt>
+            <dd>
+              <StatusChip value={run.status} />
+            </dd>
+          </dl>
+          <ul className="timeline" aria-label="Checkpoints on this walk">
+            {data.checkpoints.map((c) => (
+              <li key={c.id} className={`timeline-item ${c.status === 'done' ? 'done' : c.status === 'skipped' ? 'skipped' : ''}`}>
+                <div className="row-between">
+                  <div className="grow">
+                    <div className="strong small">
+                      {c.name}
+                      {!c.required && <span className="tiny muted"> (optional)</span>}
+                    </div>
+                    {c.status === 'done' && (
+                      <div className="tiny muted">
+                        {METHOD[c.method] || METHOD.manual}
+                        {c.distance_m != null ? `, ${c.distance_m} m from the checkpoint` : ''}
+                      </div>
+                    )}
+                    {c.skip_reason && (
+                      <div className="tiny" style={{ color: 'var(--warn-700, #92400e)' }}>
+                        Skipped: {c.skip_reason}
+                      </div>
+                    )}
+                    {c.tasks.length > 0 && (
+                      <ul className="tiny muted" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                        {c.tasks.map((t) => (
+                          <li key={t.id}>
+                            {t.label}: {TASK_STATE[t.status] || t.status}
+                            {t.note ? ` (${t.note})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="nowrap" style={{ textAlign: 'right' }}>
+                    <StatusChip value={c.status} />
+                    <div className="tiny muted">{c.scanned_at ? fmtTime(c.scanned_at) : '--'}</div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export default function AdminToursPage() {
   const { isAdmin } = useAuth();
   const toast = useToast();
   const [tours, setTours] = useState(null);
   const [runs, setRuns] = useState([]);
   const [sites, setSites] = useState([]);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState(params.get('tab') === 'templates' ? 'templates' : 'runs');
+  // An alert about a walk opens it: /admin/tours?run=<id>.
+  const openRun = Number(params.get('run')) || null;
+  const showRun = (id) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (id) next.set('run', String(id));
+      else next.delete('run');
+      return next;
+    });
   const [builder, setBuilder] = useState(false);
 
   const load = async () => {
@@ -257,7 +370,11 @@ export default function AdminToursPage() {
                 <tbody>
                   {runs.map((r) => (
                     <tr key={r.id}>
-                      <td className="strong small">{r.tour_name}</td>
+                      <td className="strong small">
+                        <button className="link-btn" onClick={() => showRun(r.id)} aria-label={`Open ${r.officer}'s ${r.tour_name} walk`}>
+                          {r.tour_name}
+                        </button>
+                      </td>
                       <td className="small">{r.officer}</td>
                       <td className="small muted">{r.site_name}</td>
                       <td className="nowrap small">
@@ -319,6 +436,7 @@ export default function AdminToursPage() {
       )}
 
       {builder && <TourBuilder sites={sites} onClose={() => setBuilder(false)} onSaved={() => { setBuilder(false); load(); }} />}
+      {openRun && <WalkDetail runId={openRun} onClose={() => showRun(null)} />}
     </div>
   );
 }
