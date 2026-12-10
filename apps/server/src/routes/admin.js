@@ -29,6 +29,7 @@ import {
   COMMENDATION_LABEL,
   OFFER_ALERT_HOURS,
   LOCATION_RULES,
+  formatDistance,
 } from '../shared.js';
 import { toSql, sweep, withdrawCheckInsTurnedOff } from '../services/compliance.js';
 import { emailKind } from '../services/email.js';
@@ -1682,7 +1683,7 @@ function pinOrigin(b, before) {
   if (b.latitude == null || b.longitude == null) return { source: null, accuracy: null };
   if (b.locationSource === 'survey') {
     if (b.locationAccuracyM == null || b.locationAccuracyM > LOCATION_RULES.surveyAccuracyM) {
-      throw new HttpError(422, `A pin set from where you are standing needs a position good to ${LOCATION_RULES.surveyAccuracyM} m.`);
+      throw new HttpError(422, `A pin set from where you are standing needs a position good to ${formatDistance(LOCATION_RULES.surveyAccuracyM)}.`);
     }
     return { source: 'survey', accuracy: b.locationAccuracyM };
   }
@@ -1757,7 +1758,7 @@ const postSchema = z.object({
   address: z.string().trim().max(300).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
-  geofenceRadiusM: z.number().int().min(25).max(5000).default(150),
+  geofenceRadiusM: z.number().int().min(25).max(5000).default(RULES.defaultGeofenceRadiusM),
   /** Minutes between check-ins, 0 for none, or null to follow the company default. */
   checkInIntervalMin: z.number().int().min(0).max(480).nullable().default(null),
   requiresGps: z.boolean().default(true),
@@ -1938,6 +1939,8 @@ adminRouter.get(
                 u.first_name || ' ' || u.last_name AS officer,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id) AS total,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id AND x.status = 'done') AS done,
+                (SELECT COUNT(*) FROM tour_run_checkpoints x
+                  WHERE x.tour_run_id = tr.id AND x.status = 'done' AND x.method IN ('nfc', 'qr')) AS tagged,
                 (SELECT COUNT(*) FROM tour_run_checkpoints x WHERE x.tour_run_id = tr.id AND x.status = 'skipped') AS skipped
          FROM tour_runs tr
          JOIN tours t ON t.id = tr.tour_id
@@ -1948,6 +1951,65 @@ adminRouter.get(
       )
       .all(toSql(dateParam(req.query.from, new Date(Date.now() - 14 * 86400000)))));
     res.json({ runs: rows.map((r) => isoFields(r, ['started_at', 'completed_at'])) });
+  })
+);
+
+/**
+ * One walk, checkpoint by checkpoint: when each was reached and how, where the
+ * phone was, the tasks ticked, and why any was skipped. The skip alert opens
+ * this; the client portal shows the client the same walk without the places.
+ */
+adminRouter.get(
+  '/tour-runs/:id',
+  wrap(async (req, res) => {
+    const id = idParam(req.params.id, 'tour walk');
+    const run = await db
+      .prepare(
+        `SELECT tr.id, tr.tour_id, tr.status, tr.started_at, tr.completed_at,
+                t.name AS tour_name, t.expected_minutes, s.name AS site_name,
+                u.first_name || ' ' || u.last_name AS officer, u.employee_code
+         FROM tour_runs tr
+         JOIN tours t ON t.id = tr.tour_id
+         JOIN sites s ON s.id = t.site_id
+         JOIN users u ON u.id = tr.user_id
+         WHERE tr.id = ?`
+      )
+      .get(id);
+    if (!run) throw new HttpError(404, 'Tour walk not found.');
+    const checkpoints = await db
+      .prepare(
+        `SELECT trc.id, trc.checkpoint_id, trc.status, trc.scanned_at, trc.method, trc.skip_reason,
+                trc.latitude, trc.longitude, c.name, c.sequence, c.required,
+                c.latitude AS checkpoint_lat, c.longitude AS checkpoint_lng
+         FROM tour_run_checkpoints trc
+         JOIN checkpoints c ON c.id = trc.checkpoint_id
+         WHERE trc.tour_run_id = ?
+         ORDER BY c.sequence, c.id`
+      )
+      .all(run.id);
+    const tasks = await db
+      .prepare(
+        `SELECT trt.id, trt.tour_run_checkpoint_id, trt.status, trt.note, trt.completed_at, ct.label, ct.required
+         FROM tour_run_tasks trt
+         JOIN checkpoint_tasks ct ON ct.id = trt.checkpoint_task_id
+         JOIN tour_run_checkpoints trc ON trc.id = trt.tour_run_checkpoint_id
+         WHERE trc.tour_run_id = ?
+         ORDER BY ct.sequence, ct.id`
+      )
+      .all(run.id);
+    const minutes =
+      run.completed_at ? Math.round((new Date(sqlToIso(run.completed_at)) - new Date(sqlToIso(run.started_at))) / 60000) : null;
+    res.json({
+      run: { ...isoFields(run, ['started_at', 'completed_at']), minutes },
+      checkpoints: checkpoints.map(({ checkpoint_lat: cLat, checkpoint_lng: cLng, ...c }) => ({
+        ...isoFields(c, ['scanned_at']),
+        required: Boolean(c.required),
+        // How far from the checkpoint the phone was when it was recorded.
+        distance_m:
+          c.latitude != null && cLat != null ? Math.round(distanceMeters(c.latitude, c.longitude, cLat, cLng)) : null,
+        tasks: tasks.filter((t) => t.tour_run_checkpoint_id === c.id).map((t) => isoFields(t, ['completed_at'])),
+      })),
+    });
   })
 );
 
@@ -2514,7 +2576,7 @@ async function buildAlerts(userId) {
        ORDER BY tr.completed_at DESC LIMIT 25`
     )
     .all(since)) {
-    push({ key: `tour:${r.id}`, kind: 'tour', severity: 'warning', at: r.completed_at, link: '/admin/tours',
+    push({ key: `tour:${r.id}`, kind: 'tour', severity: 'warning', at: r.completed_at, link: `/admin/tours?run=${r.id}`,
       title: `${s(Number(r.skipped), 'required checkpoint')} skipped: ${r.tour_name}`, detail: `${r.officer} at ${r.site_name}` });
   }
 
@@ -2528,7 +2590,7 @@ async function buildAlerts(userId) {
        ORDER BY tr.started_at DESC LIMIT 25`
     )
     .all(since, toSql(new Date(Date.now() - 4 * 3600000)))) {
-    push({ key: `tour-open:${r.id}`, kind: 'tour', severity: 'warning', at: r.started_at, link: '/admin/tours',
+    push({ key: `tour-open:${r.id}`, kind: 'tour', severity: 'warning', at: r.started_at, link: `/admin/tours?run=${r.id}`,
       title: `Tour not finished: ${r.tour_name}`, detail: `${r.officer} at ${r.site_name}, ${r.status === 'abandoned' ? 'abandoned' : 'still open after 4 hours'}` });
   }
 

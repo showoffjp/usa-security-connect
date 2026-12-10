@@ -3,11 +3,13 @@ import { api } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { LoadingPage, Empty, Icon, Chip, Modal, Field, useToast } from '../../components/ui.jsx';
 import { LocationPicker } from '../../components/Map.jsx';
-import { RULES, LOCATION_RULES, CHECK_IN_CHOICES, checkInLabel } from '@shared/domain.js';
+import { RULES, LOCATION_RULES, CHECK_IN_CHOICES, checkInLabel, formatDistance, metresToFeet, feetToFenceMetres } from '@shared/domain.js';
 
-/** Metres, with feet beside them: officers and clients here think in feet. */
-export const fmtDist = (m) =>
-  m == null ? '--' : m < 1000 ? `${Math.round(m)} m (${Math.round(m * 3.281).toLocaleString()} ft)` : `${(m / 1000).toFixed(1)} km (${(m / 1609.34).toFixed(1)} mi)`;
+/** In feet, or miles when far: officers and clients here think in feet. */
+export const fmtDist = formatDistance;
+
+/** The fence an admin types, in feet, as the whole metres the server keeps. */
+const FENCE_FEET = { min: 100, max: 16000, standard: metresToFeet(RULES.defaultGeofenceRadiusM) };
 
 const STATE_KIND = { surveyed: 'ok', ok: 'ok', check: 'warn', wrong: 'danger', no_pin: 'danger', no_match: 'warn', unchecked: '' };
 const PIN_FROM = { address: 'placed on the street address', map: 'placed on the map', survey: 'set at the post' };
@@ -15,7 +17,7 @@ const PIN_FROM = { address: 'placed on the street address', map: 'placed on the 
 /** What the location check says about one pin, in a sentence. */
 export function verdictText(v) {
   const from = v.from === 'site' ? 'the site pin' : v.match?.label ? `the address (${v.match.precision === 'building' ? 'the building' : 'along the street'})` : 'the address';
-  if (v.state === 'surveyed') return `Set at the post with a fix good to ${v.accuracy_m} m${v.distance_m != null ? `; ${fmtDist(v.distance_m)} from ${from}` : ''}.`;
+  if (v.state === 'surveyed') return `Set at the post with a fix good to ${fmtDist(v.accuracy_m)}${v.distance_m != null ? `; ${fmtDist(v.distance_m)} from ${from}` : ''}.`;
   if (v.state === 'ok') return `Within ${fmtDist(v.distance_m)} of ${from}.`;
   if (v.state === 'check') return `${fmtDist(v.distance_m)} from ${from}: more than the ${fmtDist(v.tolerance_m)} expected. Check the pin.`;
   if (v.state === 'wrong') return `${fmtDist(v.distance_m)} from ${from}. The pin is in the wrong place, so the geofence is too.`;
@@ -73,7 +75,7 @@ function LocationCheck({ isAdmin, onEdit, onChanged, refreshKey }) {
           <h3>Location check</h3>
           <div className="tiny muted">
             Each pin against its street address: within {fmtDist(LOCATION_RULES.pinToleranceM)} of the building, or set at the post with a fix good to{' '}
-            {LOCATION_RULES.surveyAccuracyM} m. Officers are judged against these pins.
+            {fmtDist(LOCATION_RULES.surveyAccuracyM)}. Officers are judged against these pins.
           </div>
         </div>
         <div className="row wrap" style={{ gap: 6 }}>
@@ -298,7 +300,7 @@ function PostDialog({ post, sites, onClose, onSaved }) {
     longitude: post?.longitude ?? '',
     locationSource: null,
     locationAccuracyM: null,
-    geofenceRadiusM: post?.geofence_radius_m ?? RULES.defaultGeofenceRadiusM,
+    geofenceFeet: String(metresToFeet(post?.geofence_radius_m ?? RULES.defaultGeofenceRadiusM)),
     // '' follows the company setting.
     checkInIntervalMin: post?.check_in_interval_min == null ? '' : String(post.check_in_interval_min),
     requiresGps: post ? Boolean(post.requires_gps) : true,
@@ -310,7 +312,17 @@ function PostDialog({ post, sites, onClose, onSaved }) {
   const set = (k) => (e) =>
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
+  // A fence left as it was keeps its exact metres; feet are rounded to 10.
+  const fenceUnchanged = post && form.geofenceFeet === String(metresToFeet(post.geofence_radius_m ?? RULES.defaultGeofenceRadiusM));
+  const fenceFeet = Number(form.geofenceFeet);
+  const fenceValid = fenceUnchanged || (Number.isFinite(fenceFeet) && fenceFeet >= FENCE_FEET.min && fenceFeet <= FENCE_FEET.max);
+  const fenceMetres = fenceUnchanged ? post.geofence_radius_m ?? RULES.defaultGeofenceRadiusM : feetToFenceMetres(fenceFeet);
+
   const save = async () => {
+    if (!fenceValid) {
+      toast.error(`The geofence has to be between ${fmtDist(feetToFenceMetres(FENCE_FEET.min))} and ${fmtDist(feetToFenceMetres(FENCE_FEET.max))}.`);
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
@@ -320,7 +332,7 @@ function PostDialog({ post, sites, onClose, onSaved }) {
         instructions: form.instructions || undefined,
         address: form.address || undefined,
         ...pinFields(form),
-        geofenceRadiusM: Number(form.geofenceRadiusM),
+        geofenceRadiusM: fenceMetres,
         checkInIntervalMin: form.checkInIntervalMin === '' ? null : Number(form.checkInIntervalMin),
         requiresGps: form.requiresGps,
         armed: form.armed,
@@ -375,20 +387,25 @@ function PostDialog({ post, sites, onClose, onSaved }) {
         <fieldset>
           <legend>Location &amp; geofence</legend>
           <div className="stack">
-            <Field label="Geofence radius (metres)" hint="How far from the post a clock-in is accepted.">
+            <Field
+              label="Geofence radius (feet)"
+              hint={`How far from the post an officer can clock in, clock out or answer a check-in and count as on post. The standard is ${FENCE_FEET.standard.toLocaleString('en-US')} ft.`}
+            >
               <input
                 type="number"
-                min="25"
-                max="5000"
-                value={form.geofenceRadiusM}
-                onChange={set('geofenceRadiusM')}
+                inputMode="numeric"
+                min={FENCE_FEET.min}
+                max={FENCE_FEET.max}
+                step="10"
+                value={form.geofenceFeet}
+                onChange={set('geofenceFeet')}
               />
             </Field>
 
             <LocationPicker
               latitude={form.latitude === '' ? null : Number(form.latitude)}
               longitude={form.longitude === '' ? null : Number(form.longitude)}
-              radius={Number(form.geofenceRadiusM) || 150}
+              radius={fenceValid ? fenceMetres : RULES.defaultGeofenceRadiusM}
               onChange={({ latitude, longitude, label, source, accuracy }) =>
                 setForm((f) => ({
                   ...f,
@@ -573,7 +590,7 @@ export default function SitesPage() {
                                   {fmtDist(p.geofence_radius_m)}
                                   <div className="tiny muted">
                                     {p.location_source === 'survey'
-                                      ? `Set at the post, ±${p.location_accuracy_m} m`
+                                      ? `Set at the post, ±${fmtDist(p.location_accuracy_m)}`
                                       : p.location_source === 'address'
                                         ? 'From the address'
                                         : p.location_source === 'map'

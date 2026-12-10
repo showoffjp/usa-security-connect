@@ -25,6 +25,7 @@ function Stepper({ label, recorded, offset, onChange }) {
           <Pressable
             key={s}
             onPress={() => onChange(offset + s)}
+            accessibilityRole="button"
             accessibilityLabel={`${label} ${s > 0 ? 'later' : 'earlier'} by ${Math.abs(s)} minutes`}
             style={{ flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: C.line, alignItems: 'center' }}
           >

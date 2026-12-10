@@ -53,9 +53,10 @@ which is kept on the officer's record.
 
 ### Deliberate design choices
 
-- **Bad GPS is not treated as misconduct.** A fix worse than 100 m accuracy is
-  recorded as `unverified` so a supervisor can see it, but the officer is not
-  flagged for standing in a stairwell.
+- **Bad GPS is not treated as misconduct.** A fix worse than 100 m (about 330 ft)
+  accuracy still counts as on post when its whole circle of error is inside the
+  fence; one that could be either side is recorded as `unverified` so a supervisor
+  can see it, but the officer is not flagged for standing in a stairwell.
 - **An officer is never blocked from working.** Outside the geofence, they can
   still clock in by giving a reason; the reason and distance go to the supervisor.
   Refusing to start the shift would leave a post unmanned, which is worse.
@@ -100,7 +101,12 @@ review closely and which is a policy decision to take deliberately.
 ## Site and post locations
 
 The geofence every clock-in, check-in and position is judged against is drawn
-round the post's pin, so a pin in the wrong place is wrong for everyone. The
+round the post's pin, so a pin in the wrong place is wrong for everyone. It is
+**1,500 ft** (458 m) from the pin unless an administrator sets the post otherwise,
+in feet, on the post's dialog (100 ft to 16,000 ft): an officer anywhere within
+1,500 ft of the pin clocks in on post. Posts saved before the 1,500 ft standard keep
+the fence they had until it is changed there. Distances everywhere are shown in feet,
+or miles past one. The
 **Location check** at the top of Sites & posts compares every pin with its street
 address and lists anything that does not match, with how far out it is.
 
@@ -394,8 +400,10 @@ agree. Things worth knowing when reading them:
 - **Overtime is decided per payroll week (Monday to Sunday)**, never across a range.
   Forty hours in each of two weeks is eighty hours of straight time. A range that
   starts or ends mid-week counts only the hours inside it.
-- **Labor cost by site is base pay.** The overtime premium belongs to the officer's
-  week, not to any one site, so it appears in the payroll and overtime reports.
+- **Labor cost by site is base pay plus any holiday premium.** A holiday shift's
+  premium is that shift's own, so the site carries it, exactly as its invoice
+  does. The overtime premium belongs to the officer's week, not to any one site,
+  so it appears in the payroll and overtime reports.
 - **Billing** uses the shift's own rate if one was agreed, then the post's standing
   rate, then the officer's.
 - **Each hour is paid at the rate in effect that day.** When a rate changes mid-week,

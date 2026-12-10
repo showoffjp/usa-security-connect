@@ -88,7 +88,8 @@ function CheckpointSheet({ checkpoint, runId, onUpdated, onClose }) {
     }
   };
 
-  const scan = async (tagId, method = tagId ? 'nfc' : 'manual') => {
+  // A code typed in, like a QR read by the camera, came off the printed tag.
+  const scan = async (tagId, method = tagId ? 'qr' : 'manual') => {
     setQr(false);
     setScanning(true);
     try {
@@ -209,11 +210,17 @@ function CheckpointSheet({ checkpoint, runId, onUpdated, onClose }) {
                   </button>
                 )
               )}
-              <Field label="Tag ID or printed code">
+              <Field
+                label="Code printed on the tag"
+                hint={checkpoint.demo_tag_code ? `Demo site, where no tags are on the walls: this checkpoint's is ${checkpoint.demo_tag_code}.` : undefined}
+              >
                 <input
                   value={manualTag}
                   onChange={(e) => setManualTag(e.target.value)}
-                  placeholder={checkpoint.nfc_tag_id || 'USC-NFC-...'}
+                  placeholder="USC-..."
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
                 />
               </Field>
               <button className="btn btn-navy" onClick={() => scan(manualTag.trim())} disabled={!manualTag.trim() || scanning}>

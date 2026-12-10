@@ -6,12 +6,12 @@
  *    does not, and those answers are cached so the location check needs no
  *    lookups on a demo server;
  *  - a supervisor has stood at almost every post and set its pin from their
- *    phone, with a fix good to a few metres; one post was dropped on the map;
+ *    phone, with a fix good to a few feet; one post was dropped on the map;
  *  - every check-in answered is judged against its post like a clock-in, and
- *    one officer answered a check-in this morning from about 400 m away, which
- *    raised a flag;
+ *    one officer answered a check-in this morning from about 2,000 ft away,
+ *    past the 1,500 ft fence, which raised a flag;
  *  - every clock-out has its distance from the post;
- *  - one clock-in the phone placed 580 m off was put back at the post by a
+ *  - one clock-in the phone placed well outside the fence was put back at the post by a
  *    supervisor who saw the officer there, which closed its flag.
  */
 
@@ -19,7 +19,7 @@ import { toSql, raiseFlag } from './services/compliance.js';
 import { fixPunchLocation } from './services/punchLocations.js';
 import { rememberGeocode } from './services/geocode.js';
 import { siteAddress, postAddress } from './services/locations.js';
-import { distanceMeters, evaluateGeofence } from './shared.js';
+import { distanceMeters, evaluateGeofence, formatDistance, RULES } from './shared.js';
 import { offsetM } from './seed-demo.js';
 
 const HOUR = 3600000;
@@ -113,7 +113,9 @@ export async function seedLocations({ db, now = new Date() }) {
     )
     .get(toSql(new Date(now.getTime() - 14 * HOUR)), toSql(new Date(now.getTime() - 2 * HOUR)), ...SUITE_PEOPLE, toSql(new Date(now.getTime() - 3 * 24 * HOUR)));
   if (away) {
-    const [lat, lng] = offsetM([away.post_lat, away.post_lng], 290, 300);
+    // About 500 ft past the fence (2,000 ft out on a 1,500 ft post), up the road.
+    const out = (away.geofence_radius_m || RULES.defaultGeofenceRadiusM) + 150;
+    const [lat, lng] = offsetM([away.post_lat, away.post_lng], out * 0.69, out * 0.72);
     const fence = evaluateGeofence({ lat, lng, accuracy: 9, post: { latitude: away.post_lat, longitude: away.post_lng, geofence_radius_m: away.geofence_radius_m } });
     await db
       .prepare(`UPDATE status_checks SET latitude = ?, longitude = ?, accuracy = 9, geofence = ?, distance_m = ? WHERE id = ?`)
@@ -122,7 +124,7 @@ export async function seedLocations({ db, now = new Date() }) {
       userId: away.user_id, type: 'check_in_away', occurredAt: away.responded_at, refType: 'status_check', refId: away.id, severity: 'warning',
       detail: { distance_m: fence.distance, radius_m: fence.radius, accuracy: 9, post: away.post_name },
     });
-    result.away = `${away.officer}, ${fence.distance} m from ${away.post_name}`;
+    result.away = `${away.officer}, ${formatDistance(fence.distance)} from ${away.post_name}`;
   }
 
   // Every clock-out, how far from the post.
@@ -138,7 +140,7 @@ export async function seedLocations({ db, now = new Date() }) {
     await db.prepare(`UPDATE time_entries SET clock_out_distance_m = ? WHERE id = ?`).run(d, o.id);
   }
 
-  // Two days ago a phone put a clock-in 580 m from the post; the supervisor
+  // Two days ago a phone put a clock-in outside the fence; the supervisor
   // had seen the officer at the desk, and put the punch back where it was made.
   const drifted = await db
     .prepare(

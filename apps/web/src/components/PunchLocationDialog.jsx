@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import { fmtDateTime } from '../lib/format.js';
 import { Modal, Field, Chip, StatusChip, Icon, Spinner, useToast } from './ui.jsx';
 import { PunchFixMap } from './Map.jsx';
-import { PUNCH_FIX_LABEL, distanceMeters, formatDistance, parseCoordinates } from '@shared/domain.js';
+import { PUNCH_FIX_LABEL, RULES, distanceMeters, formatDistance, parseCoordinates } from '@shared/domain.js';
 
 const coords = (p) => (p?.latitude != null ? `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}` : '');
 const feet = (m) => `${Math.round(m * 3.281).toLocaleString()} ft`;
@@ -69,7 +69,7 @@ export default function PunchLocationDialog({ kind, refId, onClose, onSaved }) {
   const verdict = useMemo(() => {
     if (!value || post?.latitude == null) return null;
     const d = distanceMeters(value.latitude, value.longitude, post.latitude, post.longitude);
-    return { distance: d, inside: d <= (post.radius_m || 150) };
+    return { distance: d, inside: d <= (post.radius_m || RULES.defaultGeofenceRadiusM) };
   }, [value, post]);
   const unchanged = value && current?.latitude === Number(value.latitude.toFixed(6)) && current?.longitude === Number(value.longitude.toFixed(6));
 
@@ -133,7 +133,7 @@ export default function PunchLocationDialog({ kind, refId, onClose, onSaved }) {
                 <dt>The phone said</dt>
                 <dd className="small">
                   {phone.latitude != null ? <span className="mono">{coords(phone)}</span> : 'No location'}
-                  {phone.accuracy != null && ` (±${Math.round(phone.accuracy)} m)`}
+                  {phone.accuracy != null && ` (±${formatDistance(phone.accuracy)})`}
                   {phone.distance_m != null && `, ${formatDistance(phone.distance_m)} from the post`}
                 </dd>
               </>
@@ -142,7 +142,7 @@ export default function PunchLocationDialog({ kind, refId, onClose, onSaved }) {
 
           <PunchFixMap post={post} phone={phone} value={value} onChange={(v) => place(v)} />
           <p className="tiny muted" style={{ margin: 0 }}>
-            The circle is the post's geofence ({post.radius_m || 150} m). Grey is where the phone said; drag the red pin, or click the map, to where the officer really was.
+            The circle is the post's geofence ({formatDistance(post.radius_m || RULES.defaultGeofenceRadiusM)}). Grey is where the phone said; drag the red pin, or click the map, to where the officer really was.
           </p>
 
           <div className="row wrap" style={{ alignItems: 'flex-end', gap: 10 }}>

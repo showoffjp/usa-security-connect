@@ -65,6 +65,27 @@ jobs:
       - run: npm ci
       - run: npm run build --workspace @usc/web
 
+  phones:
+    # The phone app's real screens, rendered as on an iPhone and as on an
+    # Android phone and driven the way an officer and a supervisor use them,
+    # against a freshly seeded API: a shift from sign-in to clock-out, check-ins,
+    # an incident with a photo, the post log, a tour, messages, PINs, and the
+    # supervisor's screens. Every screen is also audited for controls VoiceOver
+    # and TalkBack could not name.
+    name: Mobile app (iPhone + Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Seed, start the API and run the app as both phones
+        run: npm run test:phones --workspace @usc/mobile
+        env:
+          USC_JWT_SECRET: ci-only-secret-not-used-anywhere-real
+
   mobile:
     name: Mobile bundle (Android + iOS)
     runs-on: ubuntu-latest

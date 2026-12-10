@@ -11,6 +11,7 @@ import {
   CALL_DISPOSITIONS,
   CALL_DISPOSITION_LABEL,
   CALL_TARGET_MINUTES,
+  formatKm,
 } from '@shared/domain.js';
 
 const PRIORITY_KIND = { 1: 'danger', 2: 'warn', 3: '' };
@@ -300,7 +301,7 @@ function CallDialog({ id, onClose, onChanged }) {
                         </div>
                         <div className="tiny muted">
                           {o.same_site ? 'At this property' : o.site_name} · {o.post_name}
-                          {o.distance_km != null ? ` · ${o.distance_km} km${o.position_from === 'post' ? ' (from post)' : ''}` : ''}
+                          {o.distance_km != null ? ` · ${formatKm(o.distance_km)}${o.position_from === 'post' ? ' (from post)' : ''}` : ''}
                         </div>
                       </div>
                       {o.busy && <Chip kind="warn">On another call</Chip>}

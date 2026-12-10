@@ -290,7 +290,13 @@ export default function PostLogScreen() {
                           {!!v.watchlist_id && <Chip tone="danger">Watchlist override</Chip>}
                         </View>
                         {log.onDuty && (
-                          <Button title="Sign out" onPress={() => signOut(v)} busy={leaving === v.id} style={{ paddingHorizontal: 12 }} />
+                          <Button
+                            title="Sign out"
+                            label={`Sign ${v.full_name} out`}
+                            onPress={() => signOut(v)}
+                            busy={leaving === v.id}
+                            style={{ paddingHorizontal: 12 }}
+                          />
                         )}
                       </View>
                     ))

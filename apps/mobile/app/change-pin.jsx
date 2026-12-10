@@ -32,8 +32,9 @@ export default function ChangePinScreen() {
     setBusy(true);
     try {
       await changePin(form.currentPin, form.newPin, form.confirmPin);
-      if (!isForced) router.back();
-      // When forced, the auth gate routes onward by itself.
+      // Chosen from Account: back there. Forced at sign-in: on into the app.
+      if (isForced) router.replace('/');
+      else router.back();
     } catch (err) {
       setError(err.message);
       setErrors(err.fieldErrors || {});

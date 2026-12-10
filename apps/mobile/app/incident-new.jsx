@@ -17,7 +17,7 @@ function ChipPicker({ options, value, onChange, allowEmpty = false }) {
   return (
     <View style={[S.row, S.wrap, { gap: 7 }]}>
       {allowEmpty && (
-        <Pressable onPress={() => onChange('')}>
+        <Pressable onPress={() => onChange('')} accessibilityRole="radio" accessibilityLabel="Any" accessibilityState={{ checked: !value }}>
           <View
             style={[
               S.chip,
@@ -32,7 +32,13 @@ function ChipPicker({ options, value, onChange, allowEmpty = false }) {
       {options.map((o) => {
         const active = value === o;
         return (
-          <Pressable key={o} onPress={() => onChange(o)}>
+          <Pressable
+            key={o}
+            onPress={() => onChange(o)}
+            accessibilityRole="radio"
+            accessibilityLabel={o[0].toUpperCase() + o.slice(1)}
+            accessibilityState={{ checked: active }}
+          >
             <View
               style={[
                 S.chip,
@@ -62,8 +68,10 @@ export default function NewIncidentScreen() {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    officerName: user.full_name,
-    callbackNumber: user.phone || '',
+    // Signing out (or a session running out) clears the user a moment
+    // before the app leaves this screen.
+    officerName: user?.full_name || '',
+    callbackNumber: user?.phone || '',
     category: '',
     severity: 'low',
     postId: null,
@@ -199,7 +207,13 @@ export default function NewIncidentScreen() {
                   {posts.map((p) => {
                     const active = form.postId === p.id;
                     return (
-                      <Pressable key={p.id} onPress={() => set('postId')(active ? null : p.id)}>
+                      <Pressable
+                        key={p.id}
+                        onPress={() => set('postId')(active ? null : p.id)}
+                        accessibilityRole="radio"
+                        accessibilityLabel={p.name}
+                        accessibilityState={{ checked: active }}
+                      >
                         <View
                           style={[
                             S.chip,
@@ -267,6 +281,7 @@ export default function NewIncidentScreen() {
             <View style={S.rowBetween}>
               <Text style={S.small}>Law enforcement was contacted</Text>
               <Switch
+                accessibilityLabel="Law enforcement was contacted"
                 value={form.policeNotified}
                 onValueChange={set('policeNotified')}
                 trackColor={{ true: C.brand400 }}
@@ -295,7 +310,12 @@ export default function NewIncidentScreen() {
           <View style={S.cardPad}>
             <View style={[S.row, S.wrap, { gap: 8 }]}>
               {photos.map((p, i) => (
-                <Pressable key={i} onPress={() => setPhotos((list) => list.filter((_, idx) => idx !== i))}>
+                <Pressable
+                  key={i}
+                  onPress={() => setPhotos((list) => list.filter((_, idx) => idx !== i))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove photo ${i + 1}`}
+                >
                   <Image
                     source={{ uri: p.uri }}
                     style={{ width: 84, height: 84, borderRadius: 10, backgroundColor: C.surface3 }}

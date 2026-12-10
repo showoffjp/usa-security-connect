@@ -73,6 +73,7 @@ export default function SupervisorVisitScreen() {
     <View style={S.rowBetween}>
       <Text style={[S.small, S.grow]}>{label}</Text>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
         trackColor={{ true: C.brand400 }}
@@ -86,7 +87,13 @@ export default function SupervisorVisitScreen() {
       {items.map((item) => {
         const active = value === item.id;
         return (
-          <Pressable key={item.id} onPress={() => onChange(active ? null : item.id)}>
+          <Pressable
+            key={item.id}
+            onPress={() => onChange(active ? null : item.id)}
+            accessibilityRole="radio"
+            accessibilityLabel={item[labelKey]}
+            accessibilityState={{ checked: active }}
+          >
             <View
               style={[
                 S.chip,
@@ -145,7 +152,14 @@ export default function SupervisorVisitScreen() {
           <View style={S.cardPad}>
             <View style={[S.row, { gap: 8 }]}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <Pressable key={n} onPress={() => set('rating')(n)} style={S.grow}>
+                <Pressable
+                  key={n}
+                  onPress={() => set('rating')(n)}
+                  style={S.grow}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Rating ${n} of 5`}
+                  accessibilityState={{ checked: form.rating === n }}
+                >
                   <View
                     style={{
                       paddingVertical: 12,

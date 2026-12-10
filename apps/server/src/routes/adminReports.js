@@ -384,7 +384,7 @@ const builders = {
       const first = list[0];
       const minutes = list.reduce((n, e) => n + e.paid_minutes, 0);
       const billed = list.reduce((n, e) => n + e.billed_cents, 0);
-      const cost = list.reduce((n, e) => n + e.base_cost_cents, 0);
+      const cost = list.reduce((n, e) => n + e.site_cost_cents, 0);
       rows.push({
         site_id: first.site_id,
         client: first.client_name,
@@ -431,7 +431,7 @@ const builders = {
       ],
       chart: { label: 'site', value: 'hours', type: 'hours', aggregate: true },
       notes: [
-        'Labor cost is base pay only. The overtime premium belongs to the officer’s week rather than to any one site, so it appears in the payroll reports.',
+        'Labor cost is base pay plus any holiday premium, priced as the invoice prices it. The overtime premium belongs to the officer’s week rather than to any one site, so it appears in the payroll reports.',
         'Billing uses the shift’s own rate where one was agreed, then the post’s standing rate, then the officer’s.',
       ],
     };
@@ -502,7 +502,7 @@ const builders = {
         sites: new Set(list.map((e) => e.site_id)).size,
         hours: toHours(list.reduce((n, e) => n + e.paid_minutes, 0)),
         billed: dollars(list.reduce((n, e) => n + e.billed_cents, 0)),
-        labor_cost: dollars(list.reduce((n, e) => n + e.base_cost_cents, 0)),
+        labor_cost: dollars(list.reduce((n, e) => n + e.site_cost_cents, 0)),
         late: list.filter((e) => e.late_minutes > 0).length,
       });
     }
@@ -530,7 +530,10 @@ const builders = {
         { label: 'Billed', value: totals.billed, type: 'money' },
       ],
       chart: { label: 'day', value: 'hours', type: 'hours', series: 'time' },
-      notes: ['A shift is counted on the day it started, so an overnight shift sits on its first day.'],
+      notes: [
+        'A shift is counted on the day it started, so an overnight shift sits on its first day.',
+        'Labor cost is base pay plus any holiday premium. The overtime premium belongs to the officer’s week, so it is in the payroll reports.',
+      ],
     };
   },
 

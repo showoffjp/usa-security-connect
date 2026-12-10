@@ -40,7 +40,9 @@ This is the design idea the whole thing rests on:
    timesheet, the compliance flag if they were late, the client's coverage
    record, the daily activity report, and the invoice line.
 2. An officer scans a checkpoint. That becomes patrol proof for the client and
-   evidence of service for the contract.
+   evidence of service for the contract. It is proof only because the officer's
+   app is never sent a tag's code (except on the demo, which has no tags on any
+   wall): keep it that way, and keep the server checking the code it is given.
 3. An officer files an incident. That becomes the review queue, the daily
    report, and the client's incident history.
 
@@ -163,9 +165,20 @@ bundle for both platforms.
 gap and a larger login allowance. Each is an environment variable with a
 production default; none of them should be set in production.
 
-There is also an accessibility audit, run separately because it needs a
-browser: `npm run test:a11y --workspace @usc/web` drives all 46 screens
-through axe-core with the API and web app running.
+Three browser suites run separately, because they need a browser and the API
+and web app running (`npm run dev`): `test:roles` signs in through the real
+screens as every kind of account and walks the work end to end, `test:a11y`
+puts every screen and dialog through axe-core, and `test:mobile` measures
+every screen at phone widths for layout faults (all `--workspace @usc/web`;
+see the README's Tests section).
+
+The phone app has its own: `npm run test:phones --workspace @usc/mobile` seeds
+a throwaway database, starts the API on it, and drives the app's real screens
+as an iPhone and as an Android phone (jest-expo's two platform presets), with
+a screen-reader audit on every screen it reaches. Only GPS, the keystore,
+notifications, the camera roll and NFC are stood in for. It runs the app's
+code, not a device: it says nothing about how a particular phone draws it, or
+whether it builds for the stores.
 
 **The suites are mostly adversarial, deliberately.** `portal.mjs` walks every
 response looking for forbidden keys rather than trusting the SELECT lists;
@@ -174,8 +187,6 @@ numbers the API reports about itself. When you add a feature that touches
 money or client visibility, add the check that would catch you getting it
 wrong, not the one that confirms it worked once.
 
-There is no browser test runner. The UI was checked by driving it in a real
-browser. If this grows, Playwright is the obvious next step.
 
 ---
 
@@ -189,7 +200,8 @@ Honest list. None of it blocks going live, but you will want to know.
   a throwaway Neon project before pointing a client at it.
 - **The mobile app has never been built for a store.** It bundles for Android
   and iOS in CI, which catches import and syntax errors across every screen,
-  but no `eas build` has produced a binary. NFC and push both need a
+  and CI drives its screens as both phones (above), but no `eas build` has
+  produced a binary. NFC and push both need a
   development build — they degrade gracefully in Expo Go, which is what CI
   exercises. It is on Expo SDK 57 (React Native 0.86, New Architecture only); the NFC
   library is not yet listed as tested on the New Architecture, so scan a real tag on
@@ -216,10 +228,12 @@ Honest list. None of it blocks going live, but you will want to know.
   phone, email and payment instructions are blank and are simply omitted from
   the printed invoice; the admin console says so on every invoice until they
   are set. Fill them in before sending one to a client.
-- **Invoice cost is base pay only.** The overtime premium accrues to an
-  officer's week, not to one client's site, and apportioning it across sites is
-  a judgement call nobody has made yet. Margin is therefore slightly
-  optimistic on weeks with overtime. This is stated in the UI.
+- **Invoice cost is base pay plus any holiday premium, never overtime.** The
+  overtime premium accrues to an officer's week, not to one client's site, and
+  apportioning it across sites is a judgement call nobody has made yet. Margin
+  is therefore slightly optimistic on weeks with overtime. This is stated in
+  the UI. Holiday premium is the shift's own, so it is counted against the
+  site, the same way on the invoice and in the site and daily reports.
 - **Rate-limit counters are rows, and they are written on every login
   attempt.** That is one extra write per attempt. It is the right trade at this
   size; at a much larger one it belongs in a KV store.

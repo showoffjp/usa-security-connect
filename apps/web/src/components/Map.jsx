@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { getPosition } from '../lib/geo.js';
 import { Chip, Icon, Field, Spinner, useToast } from './ui.jsx';
-import { LOCATION_RULES } from '@shared/domain.js';
+import { LOCATION_RULES, RULES, formatDistance } from '@shared/domain.js';
+
+const FENCE = RULES.defaultGeofenceRadiusM;
 
 /* ------------------------------------------------------------- loading -- */
 
@@ -126,7 +128,7 @@ const PRECISION = { building: ['ok', 'Building'], street: ['info', 'Along the st
  * shows the geofence the officer will have to be standing inside to clock in.
  * onChange is told where each pin came from: 'address', 'map' or 'survey'.
  */
-export function LocationPicker({ latitude, longitude, radius = 150, onChange, height = 320 }) {
+export function LocationPicker({ latitude, longitude, radius = FENCE, onChange, height = 320 }) {
   const toast = useToast();
   const containerRef = useRef(null);
   const markerRef = useRef(null);
@@ -197,7 +199,7 @@ export function LocationPicker({ latitude, longitude, radius = 150, onChange, he
   }, [ready, hasPin, latitude, longitude, place]);
 
   useEffect(() => {
-    if (circleRef.current) circleRef.current.setRadius(radius || 150);
+    if (circleRef.current) circleRef.current.setRadius(radius || FENCE);
   }, [radius]);
 
   const search = async (e) => {
@@ -224,12 +226,12 @@ export function LocationPicker({ latitude, longitude, radius = 150, onChange, he
     if (!fix.ok) return toast.error(fix.message);
     if (fix.accuracy == null || fix.accuracy > LOCATION_RULES.surveyAccuracyM) {
       return toast.error(
-        `Your position is only good to ${fix.accuracy ?? '?'} m; it needs to be within ${LOCATION_RULES.surveyAccuracyM} m. Step outside or near a window, wait a moment and try again.`
+        `Your position is only good to ${fix.accuracy == null ? 'an unknown distance' : formatDistance(fix.accuracy)}; it needs to be within ${formatDistance(LOCATION_RULES.surveyAccuracyM)}. Step outside or near a window, wait a moment and try again.`
       );
     }
     onChange?.({ latitude: fix.latitude, longitude: fix.longitude, source: 'survey', accuracy: fix.accuracy });
     place(fix.latitude, fix.longitude);
-    toast.success(`Pin set where you are standing, good to ${fix.accuracy} m.`);
+    toast.success(`Pin set where you are standing, good to ${formatDistance(fix.accuracy)}.`);
   };
 
   return (
@@ -252,7 +254,7 @@ export function LocationPicker({ latitude, longitude, radius = 150, onChange, he
         <button type="button" className="btn btn-navy btn-sm" onClick={useMyLocation} disabled={surveying}>
           <Icon name="gps" size={15} /> {surveying ? 'Getting a precise fix...' : "Set from where I'm standing"}
         </button>
-        <span className="tiny muted grow">Most accurate: stand at the post with this phone. Taken only with a fix good to {LOCATION_RULES.surveyAccuracyM} m (about {Math.round(LOCATION_RULES.surveyAccuracyM * 3.28)} ft).</span>
+        <span className="tiny muted grow">Most accurate: stand at the post with this phone. Taken only with a fix good to {formatDistance(LOCATION_RULES.surveyAccuracyM)}.</span>
       </div>
 
       {results.length > 0 && (
@@ -296,7 +298,7 @@ export function LocationPicker({ latitude, longitude, radius = 150, onChange, he
         </span>
       ) : (
         <span className="tiny muted">
-          Click the map to drop the pin, or drag it. The circle is the {radius}m geofence.
+          Click the map to drop the pin, or drag it. The circle is the {formatDistance(radius)} geofence.
         </span>
       )}
 
@@ -387,7 +389,7 @@ export function OpsMap({ posts = [], onDuty = [], alerts = [], height = 460, onS
       bounds.push([post.latitude, post.longitude]);
 
       L.circle([post.latitude, post.longitude], {
-        radius: post.geofence_radius_m || 150,
+        radius: post.geofence_radius_m || FENCE,
         color: '#0C3F72',
         fillColor: '#0C3F72',
         fillOpacity: 0.07,
@@ -421,7 +423,7 @@ export function OpsMap({ posts = [], onDuty = [], alerts = [], height = 460, onS
         .bindPopup(
           `<strong>${esc(officer.officer)}</strong><br/>${esc(officer.post_name)}<br/>` +
             `Clocked in ${new Date(officer.clock_in_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` +
-            (outside ? `<br/><span style="color:#B26A00">Clocked in ${officer.clock_in_distance_m}m away</span>` : '') +
+            (outside ? `<br/><span style="color:#B26A00">Clocked in ${formatDistance(officer.clock_in_distance_m)} away</span>` : '') +
             (officer.phone ? `<br/><a href="tel:${esc(officer.phone)}">${esc(officer.phone)}</a>` : '')
         )
         .on('click', () => onSelect?.(officer));
@@ -572,7 +574,7 @@ export function LiveMap({ officers = [], posts = [], height = 480, focusId = nul
       if (post.latitude == null) continue;
       bounds.push([post.latitude, post.longitude]);
       L.circle([post.latitude, post.longitude], {
-        radius: post.geofence_radius_m || 150,
+        radius: post.geofence_radius_m || FENCE,
         color: '#0C3F72',
         fillColor: '#0C3F72',
         fillOpacity: 0.06,
@@ -621,7 +623,7 @@ export function LiveMap({ officers = [], posts = [], height = 480, focusId = nul
         .bindPopup(
           `<strong>${esc(o.name)}</strong> (${esc(o.employee_code)})<br/>${esc(o.status_label)}<br/>` +
             (o.job ? `${esc(o.job.post_name)} - ${esc(o.job.site_name)}<br/>` : '') +
-            (loc.distance_m != null ? `${loc.distance_m} m from post (${esc(loc.geofence)})<br/>` : '') +
+            (loc.distance_m != null ? `${formatDistance(loc.distance_m)} from post (${esc(loc.geofence)})<br/>` : '') +
             `Last GPS ${loc.minutes_ago != null ? `${loc.minutes_ago} min ago` : ''}` +
             (o.phone ? `<br/><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '')
         )
@@ -685,7 +687,7 @@ export function TrackMap({ pings = [], entries = [], height = 380 }) {
       if (e.post_lat == null) continue;
       bounds.push([e.post_lat, e.post_lng]);
       L.circle([e.post_lat, e.post_lng], {
-        radius: e.geofence_radius_m || 150,
+        radius: e.geofence_radius_m || FENCE,
         color: '#0C3F72',
         fillColor: '#0C3F72',
         fillOpacity: 0.08,
@@ -716,7 +718,7 @@ export function TrackMap({ pings = [], entries = [], height = 380 }) {
           .addTo(layer)
           .bindTooltip(
             `${new Date(p.recorded_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` +
-              ` - ${p.distance_m ?? '?'} m from post${outside ? ' (outside)' : ''}` +
+              ` - ${p.distance_m == null ? '?' : formatDistance(p.distance_m)} from post${outside ? ' (outside)' : ''}` +
               (p.source !== 'watch' ? ` - ${String(p.source).replace('_', ' ')}` : '')
           );
       }
@@ -774,7 +776,7 @@ export function PositionMap({ me, post, height = 240 }) {
     if (post?.latitude != null) {
       bounds.push([post.latitude, post.longitude]);
       L.circle([post.latitude, post.longitude], {
-        radius: post.radius_m || 150,
+        radius: post.radius_m || FENCE,
         color: '#0C3F72',
         fillColor: '#0C3F72',
         fillOpacity: 0.1,
@@ -864,7 +866,7 @@ export function PunchFixMap({ post, phone, value, onChange, height = 300 }) {
     // The whole geofence and the phone's reading, in view together.
     const bounds = L.latLngBounds([]);
     if (post?.latitude != null) {
-      const fence = L.circle([post.latitude, post.longitude], { radius: post.radius_m || 150, color: '#0C3F72', fillColor: '#0C3F72', fillOpacity: 0.1, weight: 1.5, interactive: false }).addTo(layer);
+      const fence = L.circle([post.latitude, post.longitude], { radius: post.radius_m || FENCE, color: '#0C3F72', fillColor: '#0C3F72', fillOpacity: 0.1, weight: 1.5, interactive: false }).addTo(layer);
       bounds.extend(fence.getBounds());
       L.marker([post.latitude, post.longitude], { icon: pinIcon(L, '#062E58', 'P'), interactive: false }).addTo(layer);
     }

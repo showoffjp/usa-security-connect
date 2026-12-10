@@ -72,8 +72,10 @@ authRouter.post(
     }
     const { currentPin, newPin } = parse(changePinSchema, req.body);
 
+    // 422, not 401: the session is fine, the field is wrong. Both apps sign
+    // out on a 401, so a mistyped current PIN would throw the officer out.
     if (!verifyPin(currentPin, req.user.pin_hash, req.user.pin_salt)) {
-      throw new HttpError(401, 'Your current PIN is incorrect.');
+      throw new HttpError(422, 'Your current PIN is incorrect.', [{ field: 'currentPin', message: 'That is not your current PIN.' }]);
     }
     if (isWeakPin(newPin)) {
       throw new HttpError(422, 'That PIN is too easy to guess. Avoid repeated digits and simple sequences.', [

@@ -150,6 +150,9 @@ if (start.status === 409 && start.data.details?.activeRunId) {
 log(start.status === 201, 'the officer starts the walk');
 const runId = start.data.run.id;
 const cp = (name) => start.data.checkpoints.find((c) => c.name === name);
+log(start.data.checkpoints.every((c) => !('nfc_tag_id' in c) && !('qr_code' in c) && !('demo_tag_code' in c)),
+  'the officer is never sent a tag\'s code, so typing one proves they read the tag');
+log(cp('NFC and QR').has_nfc_tag && !cp('QR only').has_nfc_tag, 'only whether there is an NFC tag to tap');
 const scan = (c, tagId, method = 'qr') =>
   call(`/tours/runs/${runId}/checkpoints/${c.checkpoint_id}/scan`, { token: marcus, method: 'POST', body: { method, tagId } });
 
@@ -158,7 +161,11 @@ log((await scan(cp('QR only'), 'usc-qr-test-1 ')).status === 200, 'its own QR is
 log((await scan(cp('NFC and QR'), 'USC-QR-TEST-2')).status === 200, 'a checkpoint with both takes the QR');
 const noTag = cp('No tag');
 const otherCode = `USC-CP-${cp('No tag either').checkpoint_id}`;
-log((await scan(noTag, otherCode)).status === 409, "an untagged checkpoint refuses another checkpoint's printed code");
+const elsewhere = await scan(noTag, otherCode);
+log(elsewhere.status === 409 && /different checkpoint/.test(elsewhere.data?.error), "an untagged checkpoint refuses another checkpoint's printed code");
+const madeUp = await scan(noTag, 'ANYTHING-AT-ALL');
+log(madeUp.status === 409 && /not on any checkpoint/.test(madeUp.data?.error), 'and a code that is on no checkpoint at all', madeUp.data?.error);
+log((await scan(noTag, '', 'qr')).status === 422, 'a QR scan has to carry the code it read');
 const own = await scan(noTag, `USC-CP-${noTag.checkpoint_id}`);
 log(own.status === 200, 'and accepts its own printed code');
 const recorded = own.data.checkpoints.find((c) => c.checkpoint_id === cp('QR only').checkpoint_id);
@@ -169,6 +176,26 @@ const manual = await call(`/tours/runs/${runId}/checkpoints/${cp('No tag either'
 log(manual.status === 200 && manual.data.checkpoints.find((c) => c.name === 'No tag either').method === 'manual',
   'marking a checkpoint visited without a tag is recorded as manual, not as a scan');
 await call(`/tours/runs/${runId}/complete`, { token: marcus, method: 'POST' });
+
+// The supervisor reads the walk back, checkpoint by checkpoint, as recorded.
+const walk = await call(`/admin/tour-runs/${runId}`, { token: supervisor });
+const walked = Object.fromEntries((walk.data?.checkpoints || []).map((c) => [c.name, c]));
+log(walk.status === 200 && walk.data.run.tour_name === 'QR tag test walk' && walk.data.checkpoints.length === 4,
+  'a supervisor opens the walk, every checkpoint on it');
+log(walked['QR only']?.method === 'qr' && walked['No tag either']?.method === 'manual' && walked['QR only'].scanned_at,
+  'with how and when each was recorded');
+log((await call(`/admin/tour-runs/${runId}`, { token: marcus })).status === 403, 'an officer cannot open the supervisor view of a walk');
+log((await call('/admin/tour-runs/999999', { token: supervisor })).status === 404, 'a walk that does not exist is not found');
+const tourRows = (await call('/admin/tour-runs', { token: supervisor })).data?.runs || [];
+const ours = tourRows.find((r) => r.id === runId);
+log(Number(ours?.tagged) === 3 && Number(ours?.done) === 4, 'the walks list counts what was read from a tag', `${ours?.tagged} of ${ours?.done}`);
+
+// A walk finished with required checkpoints skipped raises an alert that opens it, reasons and all.
+const skipAlert = (await call('/admin/alerts', { token: supervisor })).data?.alerts?.find((a) => a.key?.startsWith('tour:'));
+const skippedRun = Number(/[?&]run=(\d+)/.exec(skipAlert?.link || '')?.[1]);
+const skippedWalk = skippedRun ? await call(`/admin/tour-runs/${skippedRun}`, { token: supervisor }) : null;
+log(Boolean(skippedRun) && skippedWalk?.data?.checkpoints?.some((c) => c.status === 'skipped' && c.required && c.skip_reason),
+  'a skipped-checkpoint alert opens that walk, with why each was skipped', skipAlert?.link);
 
 /* ================================================ client change requests === */
 section('post orders: clients asking for changes');

@@ -102,7 +102,7 @@ export default function ThreadScreen() {
           backgroundColor: C.surface,
         }}
       >
-        <Input value={draft} onChangeText={setDraft} placeholder="Write a reply" style={S.grow} />
+        <Input value={draft} onChangeText={setDraft} placeholder="Write a reply" accessibilityLabel="Reply" style={S.grow} />
         <Button title="Send" variant="primary" onPress={send} disabled={!draft.trim()} busy={busy} />
       </View>
       <Toast toast={toast} />

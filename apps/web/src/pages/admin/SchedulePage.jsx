@@ -5,7 +5,7 @@ import { fmtDay, fmtTime, fmtRange, toDateInput, toLocalInput, fmtDate } from '.
 import {
   LoadingPage, Empty, Icon, Chip, StatusChip, Modal, Field, Banner, Segmented, useToast,
 } from '../../components/ui.jsx';
-import { toHours, FATIGUE_LABEL } from '@shared/domain.js';
+import { toHours, FATIGUE_LABEL, formatKm } from '@shared/domain.js';
 import { AnswerChip, OfferPanel } from './ShiftOffers.jsx';
 
 /** Site training reasons are long; the candidate list says them in a word. */
@@ -318,7 +318,7 @@ function Candidates({ postId, startsAt, endsAt, excludeShiftId, selected, onPick
                     {c.week_hours_before}h this week, {c.week_hours_after}h with this shift
                     {c.cost != null && ` · costs $${c.cost.toFixed(2)}`}
                     {c.margin_percent != null && ` · ${c.margin_percent}% margin`}
-                    {c.home_distance_km != null && !c.home_site_match && ` · home site ${c.home_distance_km} km away`}
+                    {c.home_distance_km != null && !c.home_site_match && ` · home site ${formatKm(c.home_distance_km)} away`}
                   </div>
                 </div>
                 <div className="stack-sm" style={{ alignItems: 'flex-end' }}>

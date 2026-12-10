@@ -242,7 +242,7 @@ export function MyShiftRequests({ notify, onChanged }) {
                 />
               </View>
             ) : ['pending', 'accepted'].includes(r.status) ? (
-              <Pressable onPress={() => withdraw(r)} disabled={busy}>
+              <Pressable onPress={() => withdraw(r)} disabled={busy} accessibilityRole="button" accessibilityLabel="Withdraw the request" hitSlop={8}>
                 <Text style={[S.small, { color: C.muted, fontWeight: '700' }]}>Withdraw</Text>
               </Pressable>
             ) : null}
@@ -337,7 +337,13 @@ export function ShiftActionSheet({ shift, onClose, notify, onChanged }) {
               {contacts.map((c) => {
                 const active = targetId === c.id;
                 return (
-                  <Pressable key={c.id} onPress={() => setTargetId(active ? null : c.id)}>
+                  <Pressable
+                    key={c.id}
+                    onPress={() => setTargetId(active ? null : c.id)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={c.name}
+                    accessibilityState={{ checked: active }}
+                  >
                     <View
                       style={[
                         S.chip,

@@ -77,7 +77,7 @@ export function CallsCard({ onDuty, notify, refreshKey }) {
               {c.caller_name ? ` by ${c.caller_name}` : ''}
             </Text>
             {!!c.caller_phone && (
-              <Pressable onPress={() => Linking.openURL(`tel:${c.caller_phone}`)} hitSlop={8}>
+              <Pressable onPress={() => Linking.openURL(`tel:${c.caller_phone}`)} hitSlop={8} accessibilityRole="button">
                 <Text style={[S.small, { color: C.brand600, fontWeight: '700' }]}>Call {c.caller_phone}</Text>
               </Pressable>
             )}
@@ -117,6 +117,8 @@ export function CallsCard({ onDuty, notify, refreshKey }) {
             <Pressable
               key={d}
               onPress={() => setDisposition(d)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: disposition === d }}
               style={{
                 padding: 12, borderRadius: 10, borderWidth: 1,
                 borderColor: disposition === d ? C.brand600 : C.line,

@@ -97,6 +97,9 @@ export function PanicButton({ notify }) {
     <>
       <Pressable
         onPress={() => setConfirming(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Emergency"
+        accessibilityHint="Alerts every supervisor with your location, after you confirm"
         style={({ pressed }) => ({
           backgroundColor: pressed ? '#8f2a20' : C.danger,
           borderRadius: 14,
@@ -279,7 +282,13 @@ export function TimeOffSheet({ visible, onClose, notify }) {
       <Field label="Type">
         <View style={[S.row, S.wrap, { gap: 7 }]}>
           {types.map((t) => (
-            <Pressable key={t} onPress={() => set('type')(t)}>
+            <Pressable
+              key={t}
+              onPress={() => set('type')(t)}
+              accessibilityRole="radio"
+              accessibilityLabel={t[0].toUpperCase() + t.slice(1)}
+              accessibilityState={{ checked: form.type === t }}
+            >
               <View
                 style={[
                   S.chip,

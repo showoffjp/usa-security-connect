@@ -119,8 +119,16 @@ log(run.status === 201, 'tour started', `${run.data?.progress?.total} checkpoint
 
 const runId = run.data?.run?.id;
 const firstCp = run.data?.checkpoints?.[0];
+log(run.data.checkpoints.every((c) => !('nfc_tag_id' in c) && !('qr_code' in c) && typeof c.has_nfc_tag === 'boolean'),
+  'the officer is told whether there is a tag to tap, never its code');
+// The code is what the tag itself carries; a supervisor's tag sheet has it.
+const tagSheet = await call(`/admin/tours/${run.data.run.tour_id}`, { token: aTok });
+const firstTag = tagSheet.data?.checkpoints?.find((c) => c.id === firstCp.checkpoint_id)?.nfc_tag_id;
+log((await call(`/tours/runs/${runId}/checkpoints/${firstCp.checkpoint_id}/scan`, {
+  token: oTok, method: 'POST', body: { method: 'nfc' },
+})).status === 422, 'a scan with no tag is not recorded as one');
 const scan = await call(`/tours/runs/${runId}/checkpoints/${firstCp.checkpoint_id}/scan`, {
-  token: oTok, method: 'POST', body: { method: 'nfc', tagId: firstCp.nfc_tag_id },
+  token: oTok, method: 'POST', body: { method: 'nfc', tagId: firstTag },
 });
 log(scan.status === 200 && scan.data.progress.done === 1, 'checkpoint scanned (NFC)', `${scan.data?.progress?.done}/${scan.data?.progress?.total}`);
 
@@ -161,6 +169,16 @@ const weakPin = await call('/auth/change-pin', {
   body: { currentPin: created.data.credentials.pin, newPin: '1234', confirmPin: '1234' },
 });
 log(weakPin.status === 422, 'weak PIN refused', weakPin.data?.error);
+
+// A mistyped current PIN is a wrong field, not a lost session: 422, said
+// against the field, and the officer stays signed in.
+const notTheirs = created.data.credentials.pin === '8642' ? '8643' : '8642';
+const wrongCurrent = await call('/auth/change-pin', {
+  token: newLogin.data.token, method: 'POST',
+  body: { currentPin: notTheirs, newPin: '7391', confirmPin: '7391' },
+});
+log(wrongCurrent.status === 422 && wrongCurrent.data?.details?.[0]?.field === 'currentPin', 'a wrong current PIN is refused against its field', `${wrongCurrent.status}`);
+log((await call('/auth/me', { token: newLogin.data.token })).status === 200, 'and does not end the session');
 
 const goodPin = await call('/auth/change-pin', {
   token: newLogin.data.token, method: 'POST',

@@ -5,7 +5,7 @@ import { fmtDateTime, fmtRelative } from '../../lib/format.js';
 import {
   LoadingPage, Empty, Icon, Chip, StatusChip, Modal, Field, Segmented, useToast,
 } from '../../components/ui.jsx';
-import { FLAG_LABEL, FLAG_TYPES } from '@shared/domain.js';
+import { FLAG_LABEL, FLAG_TYPES, formatDistance } from '@shared/domain.js';
 import { useAuth } from '../../lib/auth.jsx';
 import PunchLocationDialog from '../../components/PunchLocationDialog.jsx';
 
@@ -36,14 +36,14 @@ function describe(flag) {
         : 'Did not answer the status check-in within the window.';
     case FLAG_TYPES.GEOFENCE_VIOLATION:
       return [
-        d.distance_m != null ? `Clocked in ${d.distance_m}m from the post (limit ${d.radius_m}m).` : 'Location could not be verified.',
+        d.distance_m != null ? `Clocked in ${formatDistance(d.distance_m)} from the post (limit ${formatDistance(d.radius_m)}).` : 'Location could not be verified.',
         d.corrected ? `Location corrected: "${d.reason}"` : d.reason ? `Officer's reason: "${d.reason}"` : null,
       ]
         .filter(Boolean)
         .join(' ');
     case FLAG_TYPES.CHECK_IN_AWAY:
       return [
-        `Checked in ${d.distance_m}m from ${d.post || 'the post'} (limit ${d.radius_m}m).`,
+        `Checked in ${formatDistance(d.distance_m)} from ${d.post || 'the post'} (limit ${formatDistance(d.radius_m)}).`,
         d.corrected ? `Location corrected: "${d.reason}"` : null,
       ]
         .filter(Boolean)
