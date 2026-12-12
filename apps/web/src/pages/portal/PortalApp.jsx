@@ -417,7 +417,7 @@ function usePortalManifest() {
     const link = document.querySelector('link[rel="manifest"]');
     if (!link) return undefined;
     const before = link.getAttribute('href');
-    link.setAttribute('href', '/portal.webmanifest');
+    link.setAttribute('href', `${import.meta.env.BASE_URL}portal.webmanifest`);
     return () => link.setAttribute('href', before);
   }, []);
 }

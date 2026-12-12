@@ -596,7 +596,7 @@ function InvoiceDialog({ id, onClose, onChanged }) {
   /* A CSV download needs the bearer token, so it cannot be a plain link. */
   const downloadCsv = async () => {
     try {
-      const res = await fetch(`/api/invoices/${id}/csv`, {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/invoices/${id}/csv`, {
         headers: { Authorization: `Bearer ${tokenStore.get()}` },
       });
       if (!res.ok) throw new Error('The export failed.');

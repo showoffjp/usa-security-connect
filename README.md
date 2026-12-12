@@ -15,9 +15,9 @@ All three talk to the same API, and the rules that decide "late", "missed check-
 another. One thing gets captured once: an officer's clock-in is the same record that
 produces their timesheet, the client's coverage report and the invoice line.
 
-**[Open the live demo](https://usa-security-connect.vercel.app/)** ·
-**[Open the client portal](https://usa-security-connect.vercel.app/portal)** ·
-**[Take the product tour](https://usa-security-connect.vercel.app/tour/)** ·
+**[Open the live demo](https://pharrgo.com/work/usa-security-connect/)** ·
+**[Open the client portal](https://pharrgo.com/work/usa-security-connect/portal)** ·
+**[Take the product tour](https://pharrgo.com/work/usa-security-connect/tour/)** ·
 [Run it locally](#run-it-locally)
 
 ![The live operations dashboard: who is on post, open flags and incidents, unfilled shifts, and what needs attention](docs/screenshots/dashboard.jpg)
@@ -45,10 +45,10 @@ produces their timesheet, the client's coverage report and the invoice line.
 
 ## Try the live demo
 
-**[Take the product tour](https://usa-security-connect.vercel.app/tour/)**: every screen of
+**[Take the product tour](https://pharrgo.com/work/usa-security-connect/tour/)**: every screen of
 the admin console, the officer app and the client portal, with the demo sign-ins and
 three five-minute walk-throughs, on one page. It is part of the site, at
-[`/demo/`](https://usa-security-connect.vercel.app/demo/) and `/tour/` (the same page),
+[`/demo/`](https://pharrgo.com/work/usa-security-connect/demo/) and `/tour/` (the same page),
 linked from the sign-in screens, the demo banner and the account menu.
 
 ### Demo sign-ins
@@ -513,7 +513,7 @@ You need Node 22.5 or later (CI uses 22). There is no database to install: witho
 
 ### Demo accounts
 
-Open <http://localhost:5173> and sign in with a demo code + PIN:
+Open <http://localhost:5173/work/usa-security-connect/> and sign in with a demo code + PIN:
 
 | Code | PIN | Who | Notes |
 |------|-----|-----|-------|
@@ -606,7 +606,7 @@ gets hidden but not gated will fail the suite.
 A **client contact** is not a staff account at all. Separate sign-in, separate
 token, 9 tabs, and no path to any of the above.
 
-The client portal is at <http://localhost:5173/portal>, with its own sign-in:
+The client portal is at <http://localhost:5173/work/usa-security-connect/portal>, with its own sign-in:
 
 | Email | Password | Property |
 |-------|----------|----------|
@@ -2287,6 +2287,6 @@ build ([apps/mobile/BUILDING.md](apps/mobile/BUILDING.md)).
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — GitHub, Neon and Vercel, step by step.
 - [apps/mobile/BUILDING.md](apps/mobile/BUILDING.md) — store builds, NFC and push.
 - [apps/web/public/tour/index.html](apps/web/public/tour/index.html) — the product tour at
-  `/tour/`, also served at `/demo/` (a rewrite in `vercel.json`). Its pictures are `docs/screenshots`, the same files as the feature tour
+  `/work/usa-security-connect/tour/`, also served at `/work/usa-security-connect/demo/` (a rewrite in `vercel.json`). Its pictures are `docs/screenshots`, the same files as the feature tour
   above: the dev server serves them at `/tour/img/` and the web build copies them in
   (`vite.config.js`), so they are kept once. Add a new screen to both.

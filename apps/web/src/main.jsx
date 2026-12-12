@@ -16,7 +16,7 @@ import './lib/theme.js';
  * the dev server's fallback - is sent on to it, signed in or not.
  */
 function TourRedirect() {
-  window.location.replace('/tour/index.html');
+  window.location.replace(`${import.meta.env.BASE_URL}tour/index.html`);
   return null;
 }
 
@@ -29,7 +29,7 @@ function TourRedirect() {
  */
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <ToastProvider>
         <DemoStrip />
         <Routes>
@@ -56,7 +56,7 @@ createRoot(document.getElementById('root')).render(
 // way of hot reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {
       /* the app works the same without it */
     });
   });

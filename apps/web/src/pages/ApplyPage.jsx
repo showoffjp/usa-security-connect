@@ -25,7 +25,7 @@ export default function ApplyPage() {
     setError('');
     setErrors({});
     try {
-      const res = await fetch('/api/apply', {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -139,7 +139,7 @@ export default function ApplyPage() {
         )}
 
         <p className="tiny muted center" style={{ marginTop: 20, marginBottom: 0 }}>
-          Already work with us? <a href="/">Sign in</a>
+          Already work with us? <a href={`${import.meta.env.BASE_URL}`}>Sign in</a>
           <br />
           Licensed Florida security agency &middot; B 3400341
         </p>

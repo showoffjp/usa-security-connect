@@ -1,6 +1,6 @@
 /** Thin API client. Attaches the bearer token and normalises server errors. */
 
-const BASE = import.meta.env.VITE_API_URL || '/api';
+const BASE = import.meta.env.VITE_API_URL || `${import.meta.env.BASE_URL}api`;
 
 /**
  * Staff and client contacts are separate identities with separate tokens, and

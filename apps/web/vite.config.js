@@ -20,7 +20,7 @@ function tourImages() {
       command = config.command;
     },
     configureServer(server) {
-      server.middlewares.use('/tour/img', (req, res, next) => {
+      server.middlewares.use('/work/usa-security-connect/tour/img', (req, res, next) => {
         const file = path.join(src, decodeURIComponent((req.url || '').split('?')[0]));
         if (!file.startsWith(src + path.sep) || !fs.existsSync(file)) return next();
         res.setHeader('Content-Type', 'image/jpeg');
@@ -38,6 +38,8 @@ function tourImages() {
 
 export default defineConfig({
   root: here,
+  // Served at pharrgo.com/work/usa-security-connect/ (proxied from Vercel).
+  base: '/work/usa-security-connect/',
   plugins: [react(), tourImages()],
   resolve: {
     // Do not rewrite paths to their realpath target. On Windows the app-data
@@ -57,7 +59,11 @@ export default defineConfig({
     fs: { allow: [path.resolve(here, '../..')] },
     // The API is a separate process; proxying keeps the browser on one origin.
     proxy: {
-      '/api': { target: process.env.USC_API_URL || 'http://localhost:4000', changeOrigin: true },
+      '/work/usa-security-connect/api': {
+        target: process.env.USC_API_URL || 'http://localhost:4000',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/work\/usa-security-connect/, ''),
+      },
     },
   },
   build: { outDir: 'dist', sourcemap: true },
