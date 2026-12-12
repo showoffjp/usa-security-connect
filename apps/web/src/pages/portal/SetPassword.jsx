@@ -100,7 +100,7 @@ export default function SetPassword({ onDone }) {
             <Banner kind="danger" title="This link cannot be used">
               {state.message}
             </Banner>
-            <a className="btn btn-ghost btn-block" href="/portal" style={{ marginTop: 14 }}>
+            <a className="btn btn-ghost btn-block" href={`${import.meta.env.BASE_URL}portal`} style={{ marginTop: 14 }}>
               Go to sign in
             </a>
           </>

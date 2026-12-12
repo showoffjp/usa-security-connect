@@ -246,9 +246,9 @@ export default function LoginPage() {
         <p className="tiny muted center" style={{ marginTop: 20, marginBottom: 0 }}>
           Forgotten your PIN? Contact your field supervisor for a reset.
           <br />
-          Looking for work? <a href="/apply">Apply to join us</a>
+          Looking for work? <a href={`${import.meta.env.BASE_URL}apply`}>Apply to join us</a>
           <br />
-          New here? <a href="/tour/">Take the product tour</a>, every screen with the demo sign-ins.
+          New here? <a href={`${import.meta.env.BASE_URL}tour/`}>Take the product tour</a>, every screen with the demo sign-ins.
           <br />
           Licensed Florida security agency &middot; B 3400341
         </p>

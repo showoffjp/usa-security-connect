@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
  */
 let asked = null;
 const ask = () =>
-  (asked ??= fetch('/api/health')
+  (asked ??= fetch(`${import.meta.env.BASE_URL}api/health`)
     .then((r) => r.json())
     .then((d) => Boolean(d.demo))
     .catch(() => false));

@@ -11,23 +11,35 @@
   },
   "rewrites": [
     {
+      "source": "/work/usa-security-connect/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index"
     },
     {
-      "source": "/tour/",
+      "source": "/work/usa-security-connect/tour/",
       "destination": "/tour/index.html"
     },
     {
-      "source": "/demo/",
+      "source": "/work/usa-security-connect/demo/",
       "destination": "/tour/index.html"
     },
     {
-      "source": "/demo/img/:file",
+      "source": "/work/usa-security-connect/demo/img/:file",
       "destination": "/tour/img/:file"
     },
     {
-      "source": "/(.*)",
+      "source": "/work/usa-security-connect",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/work/usa-security-connect/:file(assets/.+|tour/.+|training/.+|[^/]+\\.[A-Za-z0-9]+)",
+      "destination": "/:file"
+    },
+    {
+      "source": "/work/usa-security-connect/(.*)",
       "destination": "/index.html"
     }
   ],
@@ -60,7 +72,7 @@
       ]
     },
     {
-      "source": "/assets/(.*)",
+      "source": "/work/usa-security-connect/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -69,7 +81,7 @@
       ]
     },
     {
-      "source": "/sw.js",
+      "source": "/work/usa-security-connect/sw.js",
       "headers": [
         {
           "key": "Cache-Control",
@@ -77,12 +89,12 @@
         },
         {
           "key": "Service-Worker-Allowed",
-          "value": "/"
+          "value": "/work/usa-security-connect/"
         }
       ]
     },
     {
-      "source": "/manifest.webmanifest",
+      "source": "/work/usa-security-connect/manifest.webmanifest",
       "headers": [
         {
           "key": "Content-Type",
@@ -95,7 +107,7 @@
       ]
     },
     {
-      "source": "/portal.webmanifest",
+      "source": "/work/usa-security-connect/portal.webmanifest",
       "headers": [
         {
           "key": "Content-Type",
@@ -110,13 +122,18 @@
   ],
   "redirects": [
     {
-      "source": "/tour",
-      "destination": "/tour/",
+      "source": "/work/usa-security-connect/tour",
+      "destination": "/work/usa-security-connect/tour/",
       "permanent": false
     },
     {
-      "source": "/demo",
-      "destination": "/demo/",
+      "source": "/work/usa-security-connect/demo",
+      "destination": "/work/usa-security-connect/demo/",
+      "permanent": false
+    },
+    {
+      "source": "/:path((?!work/|api/|_vercel/).*)",
+      "destination": "/work/usa-security-connect/:path",
       "permanent": false
     }
   ]

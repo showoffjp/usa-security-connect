@@ -77,7 +77,7 @@ export default function TimesheetsPage() {
     // The export needs the bearer token, so fetch it and save the blob.
     try {
       const res = await fetch(
-        `/api/admin/export/timesheets.csv?from=${range.from.toISOString()}&to=${range.to.toISOString()}`,
+        `${import.meta.env.BASE_URL}api/admin/export/timesheets.csv?from=${range.from.toISOString()}&to=${range.to.toISOString()}`,
         { headers: { Authorization: `Bearer ${tokenStore.get()}` } }
       );
       if (!res.ok) throw new Error('Export failed.');

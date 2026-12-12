@@ -81,12 +81,12 @@ export default function PortalLogin() {
           Your account manager sets up this login and can reset your password.
           <br />
           Officers and supervisors sign in{' '}
-          <a href="/" style={{ color: 'inherit' }}>
+          <a href={`${import.meta.env.BASE_URL}`} style={{ color: 'inherit' }}>
             on the staff app
           </a>
           .
           <br />
-          See every screen in the <a href="/tour/" style={{ color: 'inherit' }}>product tour</a>.
+          See every screen in the <a href={`${import.meta.env.BASE_URL}tour/`} style={{ color: 'inherit' }}>product tour</a>.
           <br />
           Licensed Florida security agency &middot; B 3400341
         </p>

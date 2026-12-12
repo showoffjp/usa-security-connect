@@ -493,7 +493,7 @@ export default function HiringPage() {
           <div className="eyebrow">Workforce</div>
           <h1>Hiring</h1>
           <p className="lead">
-            Applications from the website at <a href="/apply">/apply</a> and the ones you add, through the checks to a login.
+            Applications from the website at <a href={`${import.meta.env.BASE_URL}apply`}>/apply</a> and the ones you add, through the checks to a login.
           </p>
         </div>
         <button className="btn btn-primary" onClick={() => setAdding(true)}>
